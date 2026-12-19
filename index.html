@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>복면가왕 실시간 투표 & 관리자 대시보드</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    .wrap { max-width:1080px; margin:0 auto; padding:24px; }
+    .tabs { display:flex; gap:8px; margin-bottom:20px; }
+    button { cursor:pointer; border:0; border-radius:10px; padding:10px 16px; font-weight:600; background:#334155; color:#fff; }
+    button.active { background:var(--accent); color:#0f172a; }
+    .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); }
+    .card { background:var(--card); border-radius:14px; padding:18px; border:1px solid #334155; }
+    .vote-btn { width:100%; margin-top:12px; background:var(--ok); color:#052e16; }
+    .kpi { font-size:28px; font-weight:800; margin-top:6px; }
+    .muted { color:var(--muted); font-size:13px; }
+    .hidden { display:none; }
+    input { padding:10px 12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>복면가왕 실시간 투표 시스템</h1>
+  <p class="muted" id="statusText">Supabase 연결 대기 중...</p>
+
+  <div class="tabs">
+    <button id="tabVote" class="active" onclick="switchTab('vote')">투표하기</button>
+    <button id="tabAdmin" onclick="switchTab('admin')">관리자 실시간 관측</button>
+  </div>
+
+  <!-- 투표자 화면 -->
+  <section id="viewVote">
+    <div class="grid" id="candidateList"></div>
+    <p class="muted" id="voteMsg" style="margin-top:14px;"></p>
+  </section>
+
+  <!-- 관리자 화면 -->
+  <section id="viewAdmin" class="hidden">
+    <div id="adminGate" class="card" style="margin-bottom:16px;">
+      <input type="password" id="adminCode" placeholder="관리자 패스코드 입력" />
+      <button onclick="unlockAdmin()">입장</button>
+    </div>
+
+    <div id="adminPanel" class="hidden">
+      <div class="grid" style="margin-bottom:16px;">
+        <div class="card"><div class="muted">총 유효 투표수</div><div class="kpi" id="kpiTotal">0</div></div>
+        <div class="card"><div class="muted">실시간 동기화 상태</div><div class="kpi" id="kpiSync">LIVE</div></div>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h3>득표율 분포 (원그래프)</h3>
+          <canvas id="pieChart"></canvas>
+        </div>
+        <div class="card">
+          <h3>시간대별 누적 추이 (꺾은선 그래프)</h3>
+          <canvas id="lineChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://nkqzsrqeahzbhvetyiks.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_4qGXV5DCoZZfWbvA-m6r7w_OYNMKwEl";
+  const ADMIN_PASSCODE = "kch_kingofmask03";
+  const ROUND_LABEL = "1R 대진 1";
+
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // 브라우저 단위 투표자 키 (실서비스는 로그인 UID 또는 인증 토큰 권장)
+  const voterKey = localStorage.getItem("mask_voter_key") || (() => {
+    const id = crypto.randomUUID();
+    localStorage.setItem("mask_voter_key", id);
+    return id;
+  })();
+
+  let contestants = [];
+  let pieChart, lineChart;
+
+  function switchTab(tab) {
+    document.getElementById("viewVote").classList.toggle("hidden", tab !== "vote");
+    document.getElementById("viewAdmin").classList.toggle("hidden", tab !== "admin");
+    document.getElementById("tabVote").classList.toggle("active", tab === "vote");
+    document.getElementById("tabAdmin").classList.toggle("active", tab === "admin");
+  }
+
+  function unlockAdmin() {
+    if (document.getElementById("adminCode").value === ADMIN_PASSCODE) {
+      document.getElementById("adminGate").classList.add("hidden");
+      document.getElementById("adminPanel").classList.remove("hidden");
+      initCharts();
+      loadSnapshots();
+    } else {
+      alert("패스코드가 일치하지 않습니다.");
+    }
+  }
+
+  async function loadContestants() {
+    const { data, error } = await sb
+      .from("contestants")
+      .select("*")
+      .eq("round_label", ROUND_LABEL)
+      .order("id");
+    if (error) {
+      document.getElementById("statusText").textContent = "조회 실패: " + error.message;
+      return;
+    }
+    contestants = data || [];
+    document.getElementById("statusText").textContent = `연결됨 · 라운드: ${ROUND_LABEL}`;
+    renderCandidates();
+    updatePieChart();
+  }
+
+  function renderCandidates() {
+    const total = contestants.reduce((acc, c) => acc + Number(c.votes || 0), 0);
+    document.getElementById("kpiTotal").textContent = total.toLocaleString();
+    const box = document.getElementById("candidateList");
+    box.innerHTML = contestants.map(c => {
+      const pct = total ? ((c.votes / total) * 100).toFixed(1) : "0.0";
+      return `
+        <div class="card">
+          <div class="muted">${c.round_label}</div>
+          <h2 style="margin:6px 0;">${c.name}</h2>
+          <div class="muted">현재 ${Number(c.votes).toLocaleString()}표 (${pct}%)</div>
+          <button class="vote-btn" onclick="castVote('${c.id}')">이 가면에 투표</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function castVote(contestantId) {
+    const { data, error } = await sb.rpc("cast_vote", {
+      p_round_label: ROUND_LABEL,
+      p_voter_key: voterKey,
+      p_contestant_id: contestantId
+    });
+    const msg = document.getElementById("voteMsg");
+    if (error) return (msg.textContent = "투표 오류: " + error.message);
+    if (!data?.ok) return (msg.textContent = "이미 이 라운드에 투표하셨습니다.");
+    msg.textContent = "투표가 정상 반영되었습니다.";
+    await loadContestants();
+  }
+
+  function initCharts() {
+    if (pieChart) return;
+    pieChart = new Chart(document.getElementById("pieChart"), {
+      type: "pie",
+      data: { labels: [], datasets: [{ data: [] }] },
+      options: { responsive: true }
+    });
+    lineChart = new Chart(document.getElementById("lineChart"), {
+      type: "line",
+      data: { labels: [], datasets: [] },
+      options: { responsive: true, animation: false }
+    });
+  }
+
+  function updatePieChart() {
+    if (!pieChart) return;
+    pieChart.data.labels = contestants.map(c => c.name);
+    pieChart.data.datasets[0].data = contestants.map(c => Number(c.votes || 0));
+    pieChart.update();
+  }
+
+  async function loadSnapshots() {
+    const { data } = await sb
+      .from("vote_snapshots")
+      .select("recorded_at, totals")
+      .eq("round_label", ROUND_LABEL)
+      .order("recorded_at", { ascending: true })
+      .limit(60);
+    if (!data || !lineChart) return;
+
+    lineChart.data.labels = data.map(d => new Date(d.recorded_at).toLocaleTimeString("ko-KR"));
+    lineChart.data.datasets = contestants.map(c => ({
+      label: c.name,
+      data: data.map(d => Number(d.totals?.[c.id] ?? 0)),
+      tension: 0.25
+    }));
+    lineChart.update();
+  }
+
+  // Realtime 구독: DB 변경 시 관리자 화면 즉시 갱신
+  sb.channel("live-votes")
+    .on("postgres_changes", { event: "*", schema: "public", table: "contestants" }, () => {
+      loadContestants();
+    })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "vote_snapshots" }, () => {
+      loadSnapshots();
+    })
+    .subscribe();
+
+  loadContestants();
+</script>
+</body>
+</html>
