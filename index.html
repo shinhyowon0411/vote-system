@@ -3,767 +3,685 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>복면가왕 실시간 투표</title>
+  <title>복면가왕 투표</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <style>
     :root {
-      --bg: #070514;
-      --bg-grad: radial-gradient(circle at 50% -10%, rgba(168, 85, 247, 0.28), transparent 45%),
-                 radial-gradient(circle at 85% 10%, rgba(250, 204, 21, 0.16), transparent 35%),
-                 linear-gradient(180deg, #0b0720 0%, #060411 100%);
-      --card: rgba(19, 15, 38, 0.88);
-      --card-solid: #130f26;
-      --card-inner: rgba(10, 8, 24, 0.85);
-      --line: rgba(250, 204, 21, 0.18);
-      --line-soft: rgba(148, 163, 184, 0.18);
-      --text: #f8fafc;
-      --muted: #a8b1c7;
-      --gold: #facc15;
-      --gold-deep: #ca8a04;
-      --purple: #a855f7;
-      --ok: #22c55e;
-      --danger: #ef4444;
+      --paper: #121215;
+      --surface: #19191e;
+      --surface-2: #202027;
+      --ink: #f4f1ea;
+      --ink-muted: #9a968e;
+      --rule: rgba(244, 241, 234, 0.14);
+      --rule-strong: rgba(244, 241, 234, 0.32);
+      --accent: #e5a93c;
+      --accent-ink: #14110b;
+      --done: #5ca37a;
+      --danger: #cf564a;
     }
 
     * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
     body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: 'Pretendard', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg);
-      background-image: var(--bg-grad);
-      color: var(--text);
-      -webkit-font-smoothing: antialiased;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.5;
     }
 
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 80px; }
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 20px 72px; }
 
-    /* 상단 무대 헤더 */
-    .stage-header {
+    /* 방송 큐시트 스타일 상단 바 */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 28px 0 20px;
+      border-bottom: 1px solid var(--rule-strong);
+    }
+    .kicker {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    h1.title {
+      margin: 4px 0 0;
+      font-family: "Instrument Serif", "Noto Sans KR", serif;
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 400;
+      line-height: 1.02;
+      letter-spacing: -0.01em;
+    }
+    .meta-strip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--rule);
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-muted); display: inline-block; margin-right: 6px; }
+    .dot.open { background: var(--done); }
+    .dot.closed { background: var(--danger); }
+    .tag-reveal {
+      color: var(--accent);
+      border: 1px solid rgba(229, 169, 60, 0.45);
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    /* 버튼 */
+    .mode-switch { display: flex; gap: 6px; }
+    button {
+      appearance: none;
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      padding: 9px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    button:hover:not(:disabled) { border-color: var(--rule-strong); background: var(--surface-2); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.is-active, button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    button.done-btn {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+    button.danger { border-color: rgba(207, 86, 74, 0.7); color: #f39b92; }
+
+    /* 조 탭 (티켓 인덱스 스타일) */
+    .group-nav {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      margin: 20px 0;
+      border-top: 1px solid var(--rule);
+      border-left: 1px solid var(--rule);
+    }
+    .group-nav button {
+      border: 0;
+      border-right: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+      padding: 13px 10px;
+      text-align: left;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 16px;
+      gap: 6px;
+    }
+    .group-nav button.is-active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .mark { font-size: 11px; opacity: 0.8; }
+
+    /* 섹션 헤더 */
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
       flex-wrap: wrap;
-      padding: 18px 22px;
-      border-radius: 20px;
-      background: linear-gradient(135deg, rgba(30, 20, 62, 0.92), rgba(15, 11, 32, 0.92));
-      border: 1px solid var(--line);
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
-    .brand { display: flex; align-items: center; gap: 14px; }
-    .brand-icon {
-      width: 50px; height: 50px; border-radius: 16px;
-      display: grid; place-items: center; font-size: 26px;
-      background: linear-gradient(135deg, #facc15, #eab308, #a16207);
-      box-shadow: 0 0 22px rgba(250, 204, 21, 0.35);
-    }
-    .brand h1 {
-      margin: 0; font-size: 22px; letter-spacing: -0.02em;
-      background: linear-gradient(90deg, #fef08a, #facc15, #f59e0b);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    }
-    .brand-sub { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 5px; }
+    .section-head h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .hint { font-size: 13px; color: var(--ink-muted); }
 
-    /* 버튼 */
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    button {
-      cursor: pointer; border: 1px solid var(--line-soft); border-radius: 12px;
-      padding: 10px 16px; font-weight: 700; font-size: 14px;
-      background: rgba(30, 24, 56, 0.9); color: #f8fafc;
-      transition: transform 0.12s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    /* 후보 리스트 (3열) */
+    .candidates {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
     }
-    button:hover:not(:disabled) { transform: translateY(-1px); border-color: rgba(250, 204, 21, 0.5); }
-    button:active:not(:disabled) { transform: translateY(0); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.active, button.gold {
-      background: linear-gradient(135deg, #fde047, #facc15, #d97706);
-      color: #1c1003; border-color: transparent;
-      box-shadow: 0 6px 18px rgba(250, 204, 21, 0.28);
-    }
-    button.ok {
-      background: linear-gradient(135deg, #4ade80, #16a34a);
-      color: #052e16; border-color: transparent;
-    }
-    button.purple {
-      background: linear-gradient(135deg, #c084fc, #9333ea);
-      color: #fff; border-color: transparent;
-    }
-    button.danger {
-      background: linear-gradient(135deg, #f87171, #dc2626);
-      color: #fff; border-color: transparent;
-    }
-
-    /* 배지 */
-    .badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
-      background: rgba(51, 41, 88, 0.85); color: #e2e8f0; border: 1px solid var(--line-soft);
-    }
-    .badge.open { background: rgba(20, 83, 45, 0.85); color: #86efac; border-color: rgba(74, 222, 128, 0.35); }
-    .badge.closed { background: rgba(127, 29, 29, 0.85); color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
-    .badge.reveal { background: rgba(120, 53, 15, 0.85); color: #fde047; border-color: rgba(250, 204, 21, 0.45); }
-
-    /* 진행률 바 */
-    .progress-card {
-      background: var(--card); border: 1px solid var(--line-soft); border-radius: 16px;
-      padding: 14px 18px; margin-bottom: 14px;
-    }
-    .progress-track {
-      height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08);
-      overflow: hidden; margin-top: 8px;
-    }
-    .progress-fill {
-      height: 100%; width: 0%;
-      background: linear-gradient(90deg, #a855f7, #facc15);
-      transition: width 0.25s ease;
-    }
-
-    /* 조 탭 */
-    .group-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-    .group-tabs button { padding: 10px 14px; border-radius: 12px; }
-    .group-tabs button.done:not(.active) {
-      border-color: rgba(74, 222, 128, 0.5);
-      color: #86efac;
-    }
-
-    /* 카드 & 그리드 */
-    .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-    .grid-2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--line-soft);
-      border-radius: 20px;
-      padding: 20px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
-    }
-
-    /* 후보 카드 (복면가왕 무대 카드) */
-    .cand-card {
-      position: relative;
-      background: linear-gradient(160deg, rgba(31, 22, 62, 0.92), rgba(13, 10, 28, 0.96));
-      border: 1px solid rgba(250, 204, 21, 0.2);
-      border-radius: 18px;
+    .candidate {
+      background: var(--surface);
+      border: 1px solid var(--rule);
       padding: 20px 18px;
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 200px;
+    }
+    .candidate.is-selected {
+      border-color: var(--accent);
+      background: #1e1c16;
+    }
+    .cand-top {
+      display: flex;
+      justify-content: space-between;
       align-items: center;
-      text-align: center;
+      font-size: 12px;
+      color: var(--ink-muted);
+      letter-spacing: 0.08em;
+    }
+    .cand-top .picked { color: var(--accent); font-weight: 700; letter-spacing: 0; }
+    .cand-name { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; word-break: keep-all; }
+
+    .meter-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .meter-row { display: flex; justify-content: space-between; font-size: 13px; }
+    .meter-track { height: 4px; background: rgba(244, 241, 234, 0.12); width: 100%; }
+    .meter-fill { height: 100%; background: var(--accent); }
+
+    .status-line {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-left: 2px solid var(--accent);
+      background: var(--surface);
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    /* 관리자/모니터 */
+    .gate {
+      max-width: 400px;
+      margin: 48px auto 0;
+      border: 1px solid var(--rule-strong);
+      background: var(--surface);
+      padding: 28px 24px;
+    }
+    .gate h3 { margin: 0 0 6px; font-size: 18px; }
+    .gate p { margin: 0 0 18px; font-size: 13px; color: var(--ink-muted); }
+    .gate-form { display: flex; gap: 8px; }
+    input[type="password"], input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--rule-strong);
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       gap: 10px;
-      transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      flex-wrap: wrap;
+      padding: 14px 0 18px;
+      border-bottom: 1px solid var(--rule);
+      margin-bottom: 20px;
     }
-    .cand-card:hover { transform: translateY(-3px); border-color: rgba(250, 204, 21, 0.55); }
-    .cand-card.selected {
-      border-color: var(--gold);
-      box-shadow: 0 0 0 1px var(--gold) inset, 0 0 26px rgba(250, 204, 21, 0.28);
+    .monitor-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 24px;
+      align-items: start;
+      margin-bottom: 32px;
     }
-    .cand-slot {
-      position: absolute; top: 12px; left: 12px;
-      font-size: 12px; font-weight: 800; color: #fde047;
-      background: rgba(250, 204, 21, 0.12);
-      border: 1px solid rgba(250, 204, 21, 0.3);
-      padding: 3px 9px; border-radius: 999px;
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      padding: 20px;
     }
-    .cand-chosen-tag {
-      position: absolute; top: 12px; right: 12px;
-      font-size: 11px; font-weight: 800; color: #052e16;
-      background: #4ade80; padding: 3px 9px; border-radius: 999px;
+    .panel h3 { margin: 0 0 14px; font-size: 15px; font-weight: 800; }
+    .legend-list { margin-top: 16px; border-top: 1px solid var(--rule); }
+    .legend-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--rule);
+      font-size: 13px;
     }
-    .mask-avatar {
-      width: 68px; height: 68px; border-radius: 22px; margin-top: 14px;
-      display: grid; place-items: center; font-size: 34px;
-      background: radial-gradient(circle at 30% 30%, rgba(250, 204, 21, 0.35), rgba(168, 85, 247, 0.22));
-      border: 1px solid rgba(250, 204, 21, 0.4);
-    }
-    .cand-name { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
-    .cand-card button { width: 100%; margin-top: 6px; padding: 12px; font-size: 15px; }
+    .swatch { width: 10px; height: 10px; display: inline-block; margin-right: 8px; }
 
-    /* 결과 게이지 */
-    .result-box { width: 100%; margin-top: 4px; text-align: left; }
-    .result-bar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 5px; }
-    .result-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #fde047); }
-
-    /* KPI / 폼 / 관리자 */
-    .kpi { font-size: 28px; font-weight: 900; margin-top: 6px; color: #fef08a; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .msg {
-      margin-top: 14px; padding: 12px 14px; border-radius: 12px;
-      background: var(--card-inner); border: 1px solid var(--line-soft); font-size: 14px;
+    .editor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
     }
+    .editor-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      padding: 16px;
+    }
+    .editor-row {
+      display: grid;
+      grid-template-columns: 54px 1fr auto;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .editor-row:last-child { margin-bottom: 0; }
+    .editor-row label { font-size: 12px; color: var(--ink-muted); }
+
     .hidden { display: none !important; }
-    input {
-      padding: 10px 13px; border-radius: 11px;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      background: rgba(6, 4, 17, 0.9); color: #fff; font-size: 14px; outline: none;
-    }
-    input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.18); }
-    .edit-group { border: 1px solid var(--line-soft); border-radius: 14px; padding: 12px; background: var(--card-inner); margin-bottom: 12px; }
-    .edit-row { display: grid; grid-template-columns: 76px 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
-    .edit-row:last-child { margin-bottom: 0; }
-    .breakdown { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
-    .breakdown span {
-      padding: 5px 10px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line-soft);
-    }
+    .err { color: #f39b92; font-size: 13px; margin-top: 10px; min-height: 18px; }
 
-    /* 토스트 */
-    .toast {
-      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
-      background: #1e163d; color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.45);
-      padding: 12px 20px; border-radius: 999px; font-weight: 700; font-size: 14px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-      opacity: 0; pointer-events: none; transition: all 0.22s ease; z-index: 999;
-      max-width: 92vw; text-align: center;
-    }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-    @media (max-width: 560px) {
-      .stage-header { padding: 16px; }
-      .brand h1 { font-size: 19px; }
-      .edit-row { grid-template-columns: 64px 1fr auto; }
+    @media (max-width: 820px) {
+      .monitor-grid { grid-template-columns: 1fr; }
+      .candidates { grid-template-columns: 1fr; }
+      .group-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
   </style>
 </head>
 <body>
-<div class="wrap">
-  <!-- 상단 무대 헤더 -->
-  <header class="stage-header">
-    <div class="brand">
-      <div class="brand-icon" aria-hidden="true">👑</div>
+  <div class="container">
+    <header class="topbar">
       <div>
-        <h1>복면가왕 실시간 투표</h1>
-        <div class="brand-sub">
-          <span id="statusBadge" class="badge">확인 중</span>
-          <span id="revealBadge" class="badge hidden">✨ 결과 공개됨</span>
-          <span id="connText" class="muted">연결 대기 중...</span>
+        <div class="kicker">Live Stage Ballot</div>
+        <h1 class="title">복면가왕 투표</h1>
+      </div>
+      <nav class="mode-switch" aria-label="화면 전환">
+        <button id="tabVote" class="is-active" onclick="switchMode('vote')">투표</button>
+        <button id="tabAdmin" onclick="switchMode('admin')">관리·모니터</button>
+      </nav>
+    </header>
+
+    <div class="meta-strip">
+      <span><i id="statusDot" class="dot"></i><strong id="statusLabel">확인 중</strong></span>
+      <span id="revealTag" class="tag-reveal hidden">결과 공개</span>
+      <span id="connLabel">연결 대기</span>
+      <span id="syncLabel" style="margin-left:auto;">-</span>
+    </div>
+
+    <!-- 투표자 화면 -->
+    <main id="viewVote">
+      <div id="voterGroupNav" class="group-nav"></div>
+
+      <div class="section-head">
+        <h2 id="voterGroupTitle">1조</h2>
+        <span id="myProgress" class="hint">0 / 5조 선택됨</span>
+      </div>
+
+      <div id="voterCandidates" class="candidates"></div>
+      <div id="voteStatusMsg" class="status-line">조당 1표만 행사할 수 있으며, 마감 전까지 후보를 변경할 수 있습니다.</div>
+    </main>
+
+    <!-- 관리자·모니터 통합 화면 -->
+    <section id="viewAdmin" class="hidden">
+      <div id="adminGate" class="gate">
+        <h3>관리·모니터 진입</h3>
+        <p>운영진 비밀번호를 입력하세요.</p>
+        <div class="gate-form">
+          <input id="adminPw" type="password" placeholder="비밀번호" autocomplete="current-password" onkeydown="if(event.key==='Enter') unlockAdmin()" />
+          <button class="primary" onclick="unlockAdmin()">확인</button>
         </div>
+        <div id="adminErr" class="err"></div>
       </div>
-    </div>
-    <div class="tabs">
-      <button id="tabVote" class="active" onclick="switchMode('vote')">🎤 투표하기</button>
-      <button id="tabAdmin" onclick="switchMode('admin')">🛡️ 관리자 모드</button>
-    </div>
-  </header>
 
-  <!-- ========== 투표자 화면 ========== -->
-  <section id="viewVote">
-    <div class="progress-card">
-      <div class="row" style="justify-content:space-between;">
-        <span style="font-weight:700;font-size:14px;">나의 경연 투표 현황</span>
-        <span id="myVoteSummary" class="badge">0 / 5조 완료</span>
-      </div>
-      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
-    </div>
-
-    <div class="group-tabs" id="voterGroupTabs"></div>
-
-    <div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:14px;">
-        <div>
-          <h2 id="voterGroupTitle" style="margin:0;font-size:21px;">조 선택</h2>
-          <div class="muted" style="margin-top:4px;">각 조당 1표씩 행사할 수 있으며, 마감 전에는 언제든 선택을 바꿀 수 있습니다.</div>
-        </div>
-      </div>
-      <div id="voterCandidates" class="grid"></div>
-      <div id="voteMsg" class="msg">원하는 복면가수의 카드를 눌러 소중한 한 표를 행사하세요.</div>
-    </div>
-  </section>
-
-  <!-- ========== 관리자·모니터 통합 화면 ========== -->
-  <section id="viewAdmin" class="hidden">
-    <!-- 비밀번호 잠금 (보안: DB 테이블명/초기 비밀번호 노출 제거) -->
-    <div id="adminGate" class="card" style="max-width:420px;margin:28px auto;text-align:center;">
-      <div style="font-size:40px;margin-bottom:6px;">🔐</div>
-      <h3 style="margin:0 0 8px;">관리자·모니터 모드 인증</h3>
-      <p class="muted" style="margin:0 0 16px;">운영진 전용 인증 화면입니다. 비밀번호를 입력하세요.</p>
-      <div class="row" style="justify-content:center;">
-        <input id="adminPw" type="password" placeholder="관리자 비밀번호" style="flex:1;min-width:180px;" autocomplete="current-password" onkeydown="if(event.key==='Enter') unlockAdmin()" />
-        <button class="gold" onclick="unlockAdmin()">입장</button>
-      </div>
-      <div id="adminErr" class="muted" style="color:#fca5a5;margin-top:10px;min-height:18px;"></div>
-    </div>
-
-    <!-- 통합 패널 -->
-    <div id="adminPanel" class="hidden">
-      <div class="card" style="margin-bottom:14px;">
-        <div class="row" style="justify-content:space-between;">
-          <div class="row">
-            <button id="btnToggleVote" class="danger" onclick="toggleVoteStatus()">투표 마감하기</button>
-            <button id="btnToggleReveal" class="gold" onclick="toggleReveal()">결과 공개하기</button>
-            <button id="btnPause" onclick="togglePause()">모니터링 일시정지</button>
-            <button class="purple" onclick="recordSnapshot()">지금 스냅샷 기록</button>
+      <div id="adminPanel" class="hidden">
+        <div class="controls">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btnVoteToggle" class="danger" onclick="toggleVote()">투표 마감</button>
+            <button id="btnRevealToggle" class="primary" onclick="toggleReveal()">결과 공개</button>
+            <button onclick="recordSnapshot()">스냅샷 저장</button>
           </div>
-          <div class="muted" id="lastSync">마지막 갱신: -</div>
+          <span id="adminMsg" class="hint"></span>
         </div>
-      </div>
 
-      <div class="grid" style="margin-bottom:14px;">
-        <div class="card"><div class="muted">전체 누적 투표수 (5조 합계)</div><div id="kpiAllTotal" class="kpi">0</div></div>
-        <div class="card"><div class="muted">선택 조 투표수</div><div id="kpiGroupTotal" class="kpi">0</div></div>
-        <div class="card"><div class="muted">투표 상태 / 공개 여부</div><div id="kpiState" class="kpi" style="font-size:19px;">-</div></div>
-      </div>
+        <div id="adminGroupNav" class="group-nav"></div>
 
-      <div class="group-tabs" id="adminGroupTabs"></div>
-
-      <div class="grid-2" style="margin-bottom:14px;">
-        <div class="card">
-          <h3 id="pieTitle" style="margin-top:0;">득표율 분포 (원그래프)</h3>
-          <canvas id="pieChart"></canvas>
-          <div id="pieBreakdown" class="breakdown"></div>
-        </div>
-        <div class="card">
-          <h3 id="lineTitle" style="margin-top:0;">시간대별 누적 추이 (꺾은선 그래프)</h3>
-          <canvas id="lineChart"></canvas>
-          <div class="muted" style="margin-top:8px;">※ 동시 접속 부하 방지를 위해 스냅샷은 10초 간격으로 기록됩니다.</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
-          <h3 style="margin:0;">조 및 후보 이름 실시간 수정</h3>
-          <span id="editMsg" class="muted">저장 즉시 투표자 화면과 차트에 반영됩니다.</span>
-        </div>
-        <div id="editorWrap"></div>
-      </div>
-    </div>
-  </section>
-</div>
-
-<div id="toast" class="toast"></div>
-
-<script>
-  // ===== [설정] Supabase 프로젝트 정보만 교체하세요 =====
-  const SUPABASE_URL = "https://nkqzsrqeahzbhvetyiks.supabase.co";
-  const SUPABASE_ANON_KEY = "sb_publishable_4qGXV5DCoZZfWbvA-m6r7w_OYNMKwEl";
-  // =======================================================
-
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-  const voterKey = localStorage.getItem("mask_voter_key_v2") || (() => {
-    const id = crypto.randomUUID();
-    localStorage.setItem("mask_voter_key_v2", id);
-    return id;
-  })();
-
-  const MASK_ICONS = ["🎭", "🦁", "🦉", "🦊", "👑", "🦄", "🐺", "🦅", "🐯", "🦢", "🦚", "🐲", "🦇", "🐼", "🌙"];
-
-  let settings = { vote_status: "open", reveal_results: false };
-  let groups = [];
-  let candidates = [];
-  let snapshots = [];
-  let myVotes = {};
-
-  let voterSelectedGroup = 1;
-  let adminSelectedGroup = "all";
-  let adminPassword = "";
-  let adminUnlocked = false;
-  let submitting = false;
-  let paused = false;
-
-  let pieChart = null;
-  let lineChart = null;
-  let snapTimer = null;
-  let pollTimer = null;
-  let toastTimer = null;
-
-  function showToast(text) {
-    const el = document.getElementById("toast");
-    el.textContent = text;
-    el.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
-  }
-
-  function switchMode(mode) {
-    const isAdmin = mode === "admin";
-    document.getElementById("viewVote").classList.toggle("hidden", isAdmin);
-    document.getElementById("viewAdmin").classList.toggle("hidden", !isAdmin);
-    document.getElementById("tabVote").classList.toggle("active", !isAdmin);
-    document.getElementById("tabAdmin").classList.toggle("active", isAdmin);
-    if (isAdmin && adminUnlocked) updateCharts();
-  }
-
-  async function unlockAdmin() {
-    const pw = document.getElementById("adminPw").value;
-    const errEl = document.getElementById("adminErr");
-    if (!pw) { errEl.textContent = "비밀번호를 입력해 주세요."; return; }
-    errEl.textContent = "인증 중...";
-
-    const { data, error } = await sb.rpc("verify_admin_password", { p_password: pw });
-    if (error || !data) {
-      errEl.textContent = error ? "인증 오류가 발생했습니다." : "비밀번호가 일치하지 않습니다.";
-      return;
-    }
-
-    adminPassword = pw;
-    adminUnlocked = true;
-    errEl.textContent = "";
-    document.getElementById("adminPw").value = "";
-    document.getElementById("adminGate").classList.add("hidden");
-    document.getElementById("adminPanel").classList.remove("hidden");
-    initCharts();
-    renderEditor();
-    await loadSnapshots();
-    renderAdmin();
-    showToast("관리자 모드로 입장했습니다.");
-
-    clearInterval(snapTimer);
-    clearInterval(pollTimer);
-    snapTimer = setInterval(() => { if (!paused && adminUnlocked) recordSnapshot(); }, 10000);
-    pollTimer = setInterval(() => { if (!paused) refreshAll(); }, 20000);
-  }
-
-  async function refreshAll() {
-    const [sRes, gRes, cRes, mvRes] = await Promise.all([
-      sb.from("settings").select("*").eq("id", 1).single(),
-      sb.from("groups").select("*").order("id"),
-      sb.from("candidates").select("*").order("group_id").order("slot_no"),
-      sb.rpc("get_my_votes", { p_voter_key: voterKey })
-    ]);
-
-    if (sRes.data) settings = sRes.data;
-    if (gRes.data) groups = gRes.data;
-    if (cRes.data) candidates = cRes.data;
-    if (mvRes.data) myVotes = mvRes.data;
-
-    if (sRes.error || gRes.error || cRes.error) {
-      document.getElementById("connText").textContent = "연결 오류 발생";
-      return;
-    }
-
-    document.getElementById("connText").textContent = "실시간 연결됨";
-    document.getElementById("lastSync").textContent = "마지막 갱신: " + new Date().toLocaleTimeString("ko-KR");
-    renderStatusBadges();
-    renderVoter();
-    if (adminUnlocked) {
-      renderAdmin();
-      await loadSnapshots();
-    }
-  }
-
-  function renderStatusBadges() {
-    const sbEl = document.getElementById("statusBadge");
-    sbEl.textContent = settings.vote_status === "open" ? "● 투표 진행 중" : "■ 투표 마감";
-    sbEl.className = "badge " + settings.vote_status;
-
-    const rvEl = document.getElementById("revealBadge");
-    rvEl.className = settings.reveal_results ? "badge reveal" : "badge hidden";
-  }
-
-  function renderVoter() {
-    const tabs = document.getElementById("voterGroupTabs");
-    tabs.innerHTML = groups.map(g => {
-      const done = Boolean(myVotes[String(g.id)]);
-      const cls = [voterSelectedGroup === g.id ? "active" : "", done ? "done" : ""].filter(Boolean).join(" ");
-      return `<button class="${cls}" onclick="selectVoterGroup(${g.id})">${escapeHtml(g.name)}${done ? " ✓" : ""}</button>`;
-    }).join("");
-
-    const votedCount = Object.keys(myVotes).length;
-    const totalGroups = groups.length || 5;
-    document.getElementById("myVoteSummary").textContent = `${votedCount} / ${totalGroups}조 완료`;
-    document.getElementById("progressFill").style.width = `${Math.min(100, (votedCount / totalGroups) * 100)}%`;
-
-    const curGroup = groups.find(g => g.id === voterSelectedGroup);
-    document.getElementById("voterGroupTitle").textContent = curGroup ? `🎭 ${curGroup.name}` : `${voterSelectedGroup}조`;
-
-    const list = candidates.filter(c => c.group_id === voterSelectedGroup);
-    const total = list.reduce((sum, c) => sum + Number(c.votes || 0), 0);
-    const myChoice = myVotes[String(voterSelectedGroup)] || null;
-    const isClosed = settings.vote_status !== "open";
-
-    document.getElementById("voterCandidates").innerHTML = list.map((c, idx) => {
-      const isMine = myChoice === c.id;
-      const pct = total ? ((Number(c.votes) / total) * 100).toFixed(1) : "0.0";
-      const icon = MASK_ICONS[((c.group_id - 1) * 3 + idx) % MASK_ICONS.length];
-      const resultHtml = settings.reveal_results ? `
-        <div class="result-box">
-          <div class="row" style="justify-content:space-between;font-size:13px;">
-            <strong style="color:#fde047;">${Number(c.votes).toLocaleString()}표</strong>
-            <span class="muted">${pct}%</span>
+        <div class="monitor-grid">
+          <div class="panel">
+            <h3 id="pieHeading">1조 득표 비율</h3>
+            <canvas id="pieChart"></canvas>
+            <div id="pieLegend" class="legend-list"></div>
           </div>
-          <div class="result-bar"><div class="result-fill" style="width:${pct}%"></div></div>
+
+          <div class="panel">
+            <div class="section-head" style="margin-bottom:12px;">
+              <h3>조·후보 이름 편집</h3>
+              <span class="hint">저장 즉시 반영</span>
+            </div>
+            <div id="editorGrid" class="editor-grid"></div>
+          </div>
         </div>
-      ` : "";
-      const btnLabel = isMine ? "✓ 내 선택 (투표 완료)" : myChoice ? "이 후보로 변경" : "투표하기";
-      return `
-        <div class="cand-card ${isMine ? "selected" : ""}">
-          <span class="cand-slot">${c.slot_no}번</span>
-          ${isMine ? `<span class="cand-chosen-tag">선택됨</span>` : ""}
-          <div class="mask-avatar" aria-hidden="true">${icon}</div>
-          <div class="cand-name">${escapeHtml(c.name)}</div>
-          ${resultHtml}
-          <button class="${isMine ? "ok" : "gold"}" ${isClosed || submitting ? "disabled" : ""} onclick="castVote(${c.group_id}, '${c.id}')">
-            ${btnLabel}
-          </button>
-        </div>
-      `;
-    }).join("");
-  }
+      </div>
+    </section>
+  </div>
 
-  function selectVoterGroup(gid) {
-    voterSelectedGroup = gid;
-    renderVoter();
-  }
+  <script>
+    // ===== Supabase 연결 정보 =====
+    const SUPABASE_URL = "https://nkqzsrqeahzbhvetyiks.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_4qGXV5DCoZZfWbvA-m6r7w_OYNMKwEl";
+    // ============================
 
-  async function castVote(groupId, candidateId) {
-    if (submitting || settings.vote_status !== "open") return;
-    submitting = true;
-    renderVoter();
-    const msg = document.getElementById("voteMsg");
-    msg.textContent = "투표를 처리하는 중...";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const { data, error } = await sb.rpc("cast_or_update_vote", {
-      p_group_id: groupId,
-      p_voter_key: voterKey,
-      p_candidate_id: candidateId
-    });
-    submitting = false;
+    const voterKey = localStorage.getItem("mask_voter_key_v2") || (() => {
+      const id = crypto.randomUUID();
+      localStorage.setItem("mask_voter_key_v2", id);
+      return id;
+    })();
 
-    if (error) {
-      msg.textContent = "오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
-      showToast("투표 처리 오류");
+    const PIE_COLORS = ["#e5a93c", "#6b8afd", "#5ca37a"];
+
+    let settings = { vote_status: "open", reveal_results: false };
+    let groups = [];
+    let candidates = [];
+    let myVotes = {};
+
+    let voterGroupId = 1;
+    let adminGroupId = 1;
+    let adminPw = "";
+    let adminUnlocked = false;
+    let busy = false;
+    let pieChart = null;
+
+    function switchMode(mode) {
+      const toAdmin = mode === "admin";
+      document.getElementById("viewVote").classList.toggle("hidden", toAdmin);
+      document.getElementById("viewAdmin").classList.toggle("hidden", !toAdmin);
+      document.getElementById("tabVote").classList.toggle("is-active", !toAdmin);
+      document.getElementById("tabAdmin").classList.toggle("is-active", toAdmin);
+      if (toAdmin && adminUnlocked) renderPie();
+    }
+
+    async function unlockAdmin() {
+      const pw = document.getElementById("adminPw").value;
+      const errEl = document.getElementById("adminErr");
+      if (!pw) { errEl.textContent = "비밀번호를 입력하세요."; return; }
+      errEl.textContent = "확인 중...";
+
+      const { data, error } = await sb.rpc("verify_admin_password", { p_password: pw });
+      if (error || !data) {
+        errEl.textContent = "비밀번호가 올바르지 않습니다.";
+        return;
+      }
+
+      adminPw = pw;
+      adminUnlocked = true;
+      errEl.textContent = "";
+      document.getElementById("adminPw").value = "";
+      document.getElementById("adminGate").classList.add("hidden");
+      document.getElementById("adminPanel").classList.remove("hidden");
+
+      initPie();
+      renderEditor();
+      renderAdminControls();
+      renderPie();
+    }
+
+    async function refreshAll() {
+      const [sRes, gRes, cRes, mvRes] = await Promise.all([
+        sb.from("settings").select("*").eq("id", 1).single(),
+        sb.from("groups").select("*").order("id"),
+        sb.from("candidates").select("*").order("group_id").order("slot_no"),
+        sb.rpc("get_my_votes", { p_voter_key: voterKey })
+      ]);
+
+      if (sRes.error || gRes.error || cRes.error) {
+        document.getElementById("connLabel").textContent = "연결 오류";
+        return;
+      }
+
+      settings = sRes.data || settings;
+      groups = gRes.data || [];
+      candidates = cRes.data || [];
+      myVotes = mvRes.data || {};
+
+      document.getElementById("connLabel").textContent = "실시간 동기화";
+      document.getElementById("syncLabel").textContent = new Date().toLocaleTimeString("ko-KR");
+
+      renderMeta();
       renderVoter();
-      return;
+      if (adminUnlocked) {
+        renderAdminControls();
+        renderPie();
+      }
     }
-    if (!data?.ok) {
-      msg.textContent = data?.reason === "VOTE_CLOSED" ? "현재 투표가 마감되었습니다." : "투표 처리에 실패했습니다.";
-      showToast(msg.textContent);
+
+    function renderMeta() {
+      const isOpen = settings.vote_status === "open";
+      document.getElementById("statusDot").className = "dot " + (isOpen ? "open" : "closed");
+      document.getElementById("statusLabel").textContent = isOpen ? "투표 진행 중" : "투표 마감";
+      document.getElementById("revealTag").classList.toggle("hidden", !settings.reveal_results);
+    }
+
+    function renderVoter() {
+      const nav = document.getElementById("voterGroupNav");
+      nav.innerHTML = groups.map(g => {
+        const active = g.id === voterGroupId;
+        const voted = Boolean(myVotes[String(g.id)]);
+        return `
+          <button class="${active ? "is-active" : ""}" onclick="selectVoterGroup(${g.id})">
+            <span>${esc(g.name)}</span>
+            <span class="mark">${voted ? "완료" : "0" + g.id}</span>
+          </button>
+        `;
+      }).join("");
+
+      const count = Object.keys(myVotes).length;
+      document.getElementById("myProgress").textContent = `${count} / ${groups.length || 5}조 선택됨`;
+
+      const curGroup = groups.find(g => g.id === voterGroupId);
+      document.getElementById("voterGroupTitle").textContent = curGroup ? curGroup.name : `${voterGroupId}조`;
+
+      const list = candidates.filter(c => c.group_id === voterGroupId);
+      const total = list.reduce((sum, c) => sum + Number(c.votes || 0), 0);
+      const myChoice = myVotes[String(voterGroupId)] || null;
+      const closed = settings.vote_status !== "open";
+
+      document.getElementById("voterCandidates").innerHTML = list.map(c => {
+        const selected = myChoice === c.id;
+        const pct = total ? ((Number(c.votes) / total) * 100).toFixed(1) : "0.0";
+        const resultBlock = settings.reveal_results ? `
+          <div class="meter-wrap">
+            <div class="meter-row">
+              <span>${Number(c.votes).toLocaleString()}표</span>
+              <span>${pct}%</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" style="width:${pct}%"></div></div>
+          </div>
+        ` : "";
+
+        const label = selected ? "선택됨" : myChoice ? "이 후보로 변경" : "투표";
+        return `
+          <article class="candidate ${selected ? "is-selected" : ""}">
+            <div>
+              <div class="cand-top">
+                <span>NO. 0${c.slot_no}</span>
+                ${selected ? `<span class="picked">내 선택</span>` : ""}
+              </div>
+              <div class="cand-name" style="margin-top:12px;">${esc(c.name)}</div>
+            </div>
+            ${resultBlock}
+            <button class="${selected ? "done-btn" : "primary"}" ${closed || busy ? "disabled" : ""} onclick="castVote(${c.group_id}, '${c.id}')">
+              ${label}
+            </button>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function selectVoterGroup(gid) {
+      voterGroupId = gid;
+      renderVoter();
+    }
+
+    async function castVote(groupId, candidateId) {
+      if (busy || settings.vote_status !== "open") return;
+      busy = true;
+      renderVoter();
+
+      const msgEl = document.getElementById("voteStatusMsg");
+      const { data, error } = await sb.rpc("cast_or_update_vote", {
+        p_group_id: groupId,
+        p_voter_key: voterKey,
+        p_candidate_id: candidateId
+      });
+      busy = false;
+
+      if (error || !data?.ok) {
+        msgEl.textContent = data?.reason === "VOTE_CLOSED" ? "투표가 마감되었습니다." : "투표 처리에 실패했습니다.";
+        await refreshAll();
+        return;
+      }
+
+      myVotes[String(groupId)] = candidateId;
+      msgEl.textContent = data.action === "UPDATED" ? "투표가 변경되었습니다." : "투표가 반영되었습니다.";
       await refreshAll();
-      return;
     }
 
-    myVotes[String(groupId)] = candidateId;
-    if (data.action === "CREATED") {
-      msg.textContent = "투표 완료! 다른 조도 투표하거나 마감 전 수정할 수 있습니다.";
-      showToast("투표가 완료되었습니다! 🎤");
-    } else if (data.action === "UPDATED") {
-      msg.textContent = "투표가 변경되었습니다.";
-      showToast("투표가 변경되었습니다.");
-    } else {
-      msg.textContent = "이미 선택한 후보입니다.";
-      showToast("이미 선택한 후보입니다.");
+    function renderAdminControls() {
+      const open = settings.vote_status === "open";
+      const btnVote = document.getElementById("btnVoteToggle");
+      btnVote.textContent = open ? "투표 마감" : "투표 재개";
+      btnVote.className = open ? "danger" : "done-btn";
+
+      const btnRev = document.getElementById("btnRevealToggle");
+      btnRev.textContent = settings.reveal_results ? "결과 숨김" : "결과 공개";
+
+      const nav = document.getElementById("adminGroupNav");
+      nav.innerHTML = groups.map(g => `
+        <button class="${g.id === adminGroupId ? "is-active" : ""}" onclick="selectAdminGroup(${g.id})">
+          <span>${esc(g.name)}</span>
+          <span class="mark">0${g.id}</span>
+        </button>
+      `).join("");
     }
-    await refreshAll();
-  }
 
-  function renderAdmin() {
-    const allTotal = candidates.reduce((s, c) => s + Number(c.votes || 0), 0);
-    const filtered = adminSelectedGroup === "all"
-      ? candidates
-      : candidates.filter(c => c.group_id === adminSelectedGroup);
-    const groupTotal = filtered.reduce((s, c) => s + Number(c.votes || 0), 0);
+    function selectAdminGroup(gid) {
+      adminGroupId = gid;
+      renderAdminControls();
+      renderPie();
+    }
 
-    document.getElementById("kpiAllTotal").textContent = allTotal.toLocaleString();
-    document.getElementById("kpiGroupTotal").textContent = groupTotal.toLocaleString();
-    document.getElementById("kpiState").textContent =
-      `${settings.vote_status === "open" ? "진행 중" : "마감"} / ${settings.reveal_results ? "결과 공개" : "비공개"}`;
-
-    const btnVote = document.getElementById("btnToggleVote");
-    btnVote.textContent = settings.vote_status === "open" ? "투표 마감하기" : "투표 다시 열기";
-    btnVote.className = settings.vote_status === "open" ? "danger" : "ok";
-
-    const btnRev = document.getElementById("btnToggleReveal");
-    btnRev.textContent = settings.reveal_results ? "결과 숨기기" : "결과 공개하기";
-    btnRev.className = settings.reveal_results ? "purple" : "gold";
-
-    const aTabs = document.getElementById("adminGroupTabs");
-    aTabs.innerHTML = [
-      `<button class="${adminSelectedGroup === "all" ? "active" : ""}" onclick="selectAdminGroup('all')">전체 (5개 조)</button>`,
-      ...groups.map(g => `<button class="${adminSelectedGroup === g.id ? "active" : ""}" onclick="selectAdminGroup(${g.id})">${escapeHtml(g.name)}</button>`)
-    ].join("");
-
-    updateCharts();
-  }
-
-  function selectAdminGroup(val) {
-    adminSelectedGroup = val;
-    renderAdmin();
-  }
-
-  function initCharts() {
-    if (pieChart) return;
-    const palette = ["#facc15", "#a855f7", "#38bdf8", "#4ade80", "#fb7185"];
-    Chart.defaults.color = "#cbd5e1";
-    Chart.defaults.borderColor = "rgba(148, 163, 184, 0.14)";
-
-    pieChart = new Chart(document.getElementById("pieChart"), {
-      type: "pie",
-      data: { labels: [], datasets: [{ data: [], backgroundColor: palette, borderColor: "#0b0720", borderWidth: 2 }] },
-      options: { responsive: true, animation: false }
-    });
-    lineChart = new Chart(document.getElementById("lineChart"), {
-      type: "line",
-      data: { labels: [], datasets: [] },
-      options: { responsive: true, animation: false }
-    });
-  }
-
-  function updateCharts() {
-    if (!pieChart || !lineChart) return;
-    const palette = ["#facc15", "#a855f7", "#38bdf8", "#4ade80", "#fb7185"];
-    const isAll = adminSelectedGroup === "all";
-    const labels = [];
-    const dataVals = [];
-    let breakdownHtml = "";
-
-    if (isAll) {
-      document.getElementById("pieTitle").textContent = "전체 조별 득표 분포 (원그래프)";
-      document.getElementById("lineTitle").textContent = "전체 조별 누적 추이 (꺾은선 그래프)";
-      const total = candidates.reduce((s, c) => s + Number(c.votes || 0), 0);
-      groups.forEach(g => {
-        const v = candidates.filter(c => c.group_id === g.id).reduce((s, c) => s + Number(c.votes || 0), 0);
-        const pct = total ? ((v / total) * 100).toFixed(1) : "0.0";
-        labels.push(g.name);
-        dataVals.push(v);
-        breakdownHtml += `<span><strong>${escapeHtml(g.name)}</strong>: ${v.toLocaleString()}표 (${pct}%)</span>`;
+    function initPie() {
+      if (pieChart) return;
+      pieChart = new Chart(document.getElementById("pieChart"), {
+        type: "pie",
+        data: {
+          labels: [],
+          datasets: [{ data: [], backgroundColor: PIE_COLORS, borderColor: "#19191e", borderWidth: 2 }]
+        },
+        options: {
+          responsive: true,
+          animation: false,
+          plugins: { legend: { display: false } }
+        }
       });
+    }
 
-      lineChart.data.labels = snapshots.map(s => new Date(s.recorded_at).toLocaleTimeString("ko-KR"));
-      lineChart.data.datasets = groups.map((g, i) => {
-        const gIds = candidates.filter(c => c.group_id === g.id).map(c => c.id);
-        return {
-          label: g.name,
-          data: snapshots.map(s => gIds.reduce((sum, id) => sum + Number(s.totals?.[id] ?? 0), 0)),
-          borderColor: palette[i % palette.length],
-          backgroundColor: palette[i % palette.length],
-          tension: 0.25
-        };
-      });
-    } else {
-      const g = groups.find(x => x.id === adminSelectedGroup);
-      const list = candidates.filter(c => c.group_id === adminSelectedGroup);
-      const total = list.reduce((s, c) => s + Number(c.votes || 0), 0);
-      document.getElementById("pieTitle").textContent = `${g?.name || adminSelectedGroup + "조"} 득표율 (원그래프)`;
-      document.getElementById("lineTitle").textContent = `${g?.name || adminSelectedGroup + "조"} 누적 추이 (꺾은선 그래프)`;
-      list.forEach(c => {
+    function renderPie() {
+      if (!pieChart) return;
+      const g = groups.find(x => x.id === adminGroupId);
+      const list = candidates.filter(c => c.group_id === adminGroupId);
+      const total = list.reduce((sum, c) => sum + Number(c.votes || 0), 0);
+
+      document.getElementById("pieHeading").textContent = `${g ? g.name : adminGroupId + "조"} 득표 비율`;
+      pieChart.data.labels = list.map(c => c.name);
+      pieChart.data.datasets[0].data = list.map(c => Number(c.votes || 0));
+      pieChart.update();
+
+      document.getElementById("pieLegend").innerHTML = list.map((c, i) => {
         const v = Number(c.votes || 0);
         const pct = total ? ((v / total) * 100).toFixed(1) : "0.0";
-        labels.push(c.name);
-        dataVals.push(v);
-        breakdownHtml += `<span><strong>${escapeHtml(c.name)}</strong>: ${v.toLocaleString()}표 (${pct}%)</span>`;
-      });
-
-      lineChart.data.labels = snapshots.map(s => new Date(s.recorded_at).toLocaleTimeString("ko-KR"));
-      lineChart.data.datasets = list.map((c, i) => ({
-        label: c.name,
-        data: snapshots.map(s => Number(s.totals?.[c.id] ?? 0)),
-        borderColor: palette[i % palette.length],
-        backgroundColor: palette[i % palette.length],
-        tension: 0.25
-      }));
+        return `
+          <div class="legend-item">
+            <span><i class="swatch" style="background:${PIE_COLORS[i % PIE_COLORS.length]}"></i>${esc(c.name)}</span>
+            <strong>${v.toLocaleString()}표 (${pct}%)</strong>
+          </div>
+        `;
+      }).join("");
     }
 
-    pieChart.data.labels = labels;
-    pieChart.data.datasets[0].data = dataVals;
-    pieChart.update();
-    lineChart.update();
-    document.getElementById("pieBreakdown").innerHTML = breakdownHtml;
-  }
+    async function toggleVote() {
+      const next = settings.vote_status === "open" ? "closed" : "open";
+      await sb.rpc("admin_update_settings", {
+        p_password: adminPw,
+        p_vote_status: next,
+        p_reveal_results: settings.reveal_results
+      });
+      document.getElementById("adminMsg").textContent = next === "open" ? "투표를 열었습니다." : "투표를 마감했습니다.";
+      await refreshAll();
+    }
 
-  async function loadSnapshots() {
-    const { data } = await sb.from("vote_snapshots")
-      .select("recorded_at, totals")
-      .order("recorded_at", { ascending: true })
-      .limit(60);
-    snapshots = data || [];
-    updateCharts();
-  }
+    async function toggleReveal() {
+      const next = !settings.reveal_results;
+      await sb.rpc("admin_update_settings", {
+        p_password: adminPw,
+        p_vote_status: settings.vote_status,
+        p_reveal_results: next
+      });
+      document.getElementById("adminMsg").textContent = next ? "결과를 공개했습니다." : "결과를 숨겼습니다.";
+      await refreshAll();
+    }
 
-  async function recordSnapshot() {
-    if (!adminUnlocked) return;
-    await sb.rpc("admin_record_snapshot", { p_password: adminPassword });
-    await loadSnapshots();
-  }
+    async function recordSnapshot() {
+      await sb.rpc("admin_record_snapshot", { p_password: adminPw });
+      document.getElementById("adminMsg").textContent = "스냅샷을 저장했습니다.";
+    }
 
-  async function toggleVoteStatus() {
-    const next = settings.vote_status === "open" ? "closed" : "open";
-    await sb.rpc("admin_update_settings", {
-      p_password: adminPassword,
-      p_vote_status: next,
-      p_reveal_results: settings.reveal_results
-    });
-    showToast(next === "open" ? "투표가 다시 열렸습니다." : "투표가 마감되었습니다.");
-    await refreshAll();
-  }
-
-  async function toggleReveal() {
-    const next = !settings.reveal_results;
-    await sb.rpc("admin_update_settings", {
-      p_password: adminPassword,
-      p_vote_status: settings.vote_status,
-      p_reveal_results: next
-    });
-    showToast(next ? "투표 결과를 모두에게 공개했습니다!" : "투표 결과를 다시 숨겼습니다.");
-    await refreshAll();
-  }
-
-  function togglePause() {
-    paused = !paused;
-    document.getElementById("btnPause").textContent = paused ? "모니터링 재개" : "모니터링 일시정지";
-  }
-
-  function renderEditor() {
-    document.getElementById("editorWrap").innerHTML = groups.map(g => {
-      const list = candidates.filter(c => c.group_id === g.id);
-      return `
-        <div class="edit-group">
-          <div class="edit-row">
-            <span class="muted"><strong>${g.id}조 이름</strong></span>
-            <input id="edit_g_${g.id}" value="${escapeAttr(g.name)}" />
-            <button class="gold" onclick="saveGroupName(${g.id})">조 저장</button>
-          </div>
-          ${list.map(c => `
-            <div class="edit-row">
-              <span class="muted">${c.slot_no}번 후보</span>
-              <input id="edit_c_${c.id}" value="${escapeAttr(c.name)}" />
-              <button onclick="saveCandidateName('${c.id}')">후보 저장</button>
+    function renderEditor() {
+      document.getElementById("editorGrid").innerHTML = groups.map(g => {
+        const list = candidates.filter(c => c.group_id === g.id);
+        return `
+          <div class="editor-card">
+            <div class="editor-row">
+              <label for="eg_${g.id}">${g.id}조</label>
+              <input id="eg_${g.id}" type="text" value="${esc(g.name)}" />
+              <button onclick="saveGroup(${g.id})">저장</button>
             </div>
-          `).join("")}
-        </div>
-      `;
-    }).join("");
-  }
+            ${list.map(c => `
+              <div class="editor-row">
+                <label for="ec_${c.id}">${c.slot_no}번</label>
+                <input id="ec_${c.id}" type="text" value="${esc(c.name)}" />
+                <button onclick="saveCandidate('${c.id}')">저장</button>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }).join("");
+    }
 
-  async function saveGroupName(groupId) {
-    const name = document.getElementById(`edit_g_${groupId}`).value.trim();
-    if (!name) return;
-    const { data, error } = await sb.rpc("admin_update_group_name", {
-      p_password: adminPassword, p_group_id: groupId, p_name: name
-    });
-    const ok = !error && data?.ok;
-    document.getElementById("editMsg").textContent = ok ? `'${name}'으로 반영되었습니다.` : "조 이름 저장 실패";
-    if (ok) showToast(`조 이름이 '${name}'으로 변경되었습니다.`);
-    await refreshAll();
-  }
+    async function saveGroup(groupId) {
+      const name = document.getElementById(`eg_${groupId}`).value.trim();
+      if (!name) return;
+      const { data, error } = await sb.rpc("admin_update_group_name", {
+        p_password: adminPw, p_group_id: groupId, p_name: name
+      });
+      document.getElementById("adminMsg").textContent = (!error && data?.ok) ? `${name} 저장 완료` : "저장 실패";
+      await refreshAll();
+    }
 
-  async function saveCandidateName(candidateId) {
-    const name = document.getElementById(`edit_c_${candidateId}`).value.trim();
-    if (!name) return;
-    const { data, error } = await sb.rpc("admin_update_candidate_name", {
-      p_password: adminPassword, p_candidate_id: candidateId, p_name: name
-    });
-    const ok = !error && data?.ok;
-    document.getElementById("editMsg").textContent = ok ? `'${name}'으로 반영되었습니다.` : "후보 이름 저장 실패";
-    if (ok) showToast(`후보 이름이 '${name}'으로 변경되었습니다.`);
-    await refreshAll();
-  }
+    async function saveCandidate(candidateId) {
+      const name = document.getElementById(`ec_${candidateId}`).value.trim();
+      if (!name) return;
+      const { data, error } = await sb.rpc("admin_update_candidate_name", {
+        p_password: adminPw, p_candidate_id: candidateId, p_name: name
+      });
+      document.getElementById("adminMsg").textContent = (!error && data?.ok) ? `${name} 저장 완료` : "저장 실패";
+      await refreshAll();
+    }
 
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, s => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[s]));
-  }
-  function escapeAttr(str) { return escapeHtml(str); }
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch]));
+    }
 
-  sb.channel("mask-vote-realtime")
-    .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, () => { if (!paused) refreshAll(); })
-    .on("postgres_changes", { event: "*", schema: "public", table: "groups" }, () => { if (!paused) refreshAll(); })
-    .on("postgres_changes", { event: "*", schema: "public", table: "candidates" }, () => { if (!paused) refreshAll(); })
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "vote_snapshots" }, () => { if (!paused && adminUnlocked) loadSnapshots(); })
-    .subscribe();
+    sb.channel("mask-vote-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, refreshAll)
+      .on("postgres_changes", { event: "*", schema: "public", table: "groups" }, refreshAll)
+      .on("postgres_changes", { event: "*", schema: "public", table: "candidates" }, refreshAll)
+      .subscribe();
 
-  refreshAll();
-</script>
+    refreshAll();
+  </script>
 </body>
 </html>
