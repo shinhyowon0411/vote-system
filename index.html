@@ -3,120 +3,311 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>복면가왕 실시간 투표 시스템</title>
+  <title>복면가왕 실시간 투표</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <style>
     :root {
-      --bg:#0b1120; --card:#111827; --card2:#0f172a; --line:#1f2937;
-      --text:#f9fafb; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --danger:#ef4444;
+      --bg: #070514;
+      --bg-grad: radial-gradient(circle at 50% -10%, rgba(168, 85, 247, 0.28), transparent 45%),
+                 radial-gradient(circle at 85% 10%, rgba(250, 204, 21, 0.16), transparent 35%),
+                 linear-gradient(180deg, #0b0720 0%, #060411 100%);
+      --card: rgba(19, 15, 38, 0.88);
+      --card-solid: #130f26;
+      --card-inner: rgba(10, 8, 24, 0.85);
+      --line: rgba(250, 204, 21, 0.18);
+      --line-soft: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #a8b1c7;
+      --gold: #facc15;
+      --gold-deep: #ca8a04;
+      --purple: #a855f7;
+      --ok: #22c55e;
+      --danger: #ef4444;
     }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
-    .wrap { max-width:1120px; margin:0 auto; padding:22px 16px 60px; }
-    .header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
-    .tabs { display:flex; gap:8px; flex-wrap:wrap; }
-    button { cursor:pointer; border:1px solid #334155; border-radius:10px; padding:10px 14px; font-weight:700; background:#1e293b; color:#fff; font-size:14px; }
-    button:disabled { opacity:0.45; cursor:not-allowed; }
-    button.active, button.primary { background:var(--accent); color:#082f49; border-color:transparent; }
-    button.ok { background:var(--ok); color:#052e16; border-color:transparent; }
-    button.warn { background:var(--warn); color:#451a03; border-color:transparent; }
-    button.danger { background:var(--danger); color:#fff; border-color:transparent; }
-    .badge { display:inline-block; padding:5px 11px; border-radius:999px; font-size:12px; font-weight:700; background:#1e293b; }
-    .badge.open { background:#14532d; color:#86efac; }
-    .badge.closed { background:#450a0a; color:#fca5a5; }
-    .badge.reveal { background:#0c4a6e; color:#7dd3fc; }
-    .group-tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
-    .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
-    .grid-2 { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; }
-    .cand-card { background:var(--card2); border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px; }
-    .cand-card.selected { border-color:var(--ok); box-shadow:0 0 0 1px var(--ok) inset; }
-    .kpi { font-size:26px; font-weight:800; margin-top:4px; }
-    .muted { color:var(--muted); font-size:13px; }
-    .msg { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--card); border:1px solid var(--line); font-size:14px; }
-    .hidden { display:none; }
-    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-    input { padding:9px 12px; border-radius:10px; border:1px solid #334155; background:#0b1120; color:#fff; font-size:14px; }
-    .edit-group { border:1px solid var(--line); border-radius:12px; padding:12px; background:var(--card2); margin-bottom:12px; }
-    .edit-row { display:grid; grid-template-columns:72px 1fr auto; gap:8px; align-items:center; margin-bottom:8px; }
-    .result-bar { height:10px; border-radius:999px; background:#1e293b; overflow:hidden; margin-top:4px; }
-    .result-fill { height:100%; background:var(--accent); }
-    .breakdown { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; font-size:13px; }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Pretendard', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      background-image: var(--bg-grad);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 80px; }
+
+    /* 상단 무대 헤더 */
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 18px 22px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(30, 20, 62, 0.92), rgba(15, 11, 32, 0.92));
+      border: 1px solid var(--line);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-icon {
+      width: 50px; height: 50px; border-radius: 16px;
+      display: grid; place-items: center; font-size: 26px;
+      background: linear-gradient(135deg, #facc15, #eab308, #a16207);
+      box-shadow: 0 0 22px rgba(250, 204, 21, 0.35);
+    }
+    .brand h1 {
+      margin: 0; font-size: 22px; letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #fef08a, #facc15, #f59e0b);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .brand-sub { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 5px; }
+
+    /* 버튼 */
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      cursor: pointer; border: 1px solid var(--line-soft); border-radius: 12px;
+      padding: 10px 16px; font-weight: 700; font-size: 14px;
+      background: rgba(30, 24, 56, 0.9); color: #f8fafc;
+      transition: transform 0.12s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); border-color: rgba(250, 204, 21, 0.5); }
+    button:active:not(:disabled) { transform: translateY(0); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.active, button.gold {
+      background: linear-gradient(135deg, #fde047, #facc15, #d97706);
+      color: #1c1003; border-color: transparent;
+      box-shadow: 0 6px 18px rgba(250, 204, 21, 0.28);
+    }
+    button.ok {
+      background: linear-gradient(135deg, #4ade80, #16a34a);
+      color: #052e16; border-color: transparent;
+    }
+    button.purple {
+      background: linear-gradient(135deg, #c084fc, #9333ea);
+      color: #fff; border-color: transparent;
+    }
+    button.danger {
+      background: linear-gradient(135deg, #f87171, #dc2626);
+      color: #fff; border-color: transparent;
+    }
+
+    /* 배지 */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: rgba(51, 41, 88, 0.85); color: #e2e8f0; border: 1px solid var(--line-soft);
+    }
+    .badge.open { background: rgba(20, 83, 45, 0.85); color: #86efac; border-color: rgba(74, 222, 128, 0.35); }
+    .badge.closed { background: rgba(127, 29, 29, 0.85); color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
+    .badge.reveal { background: rgba(120, 53, 15, 0.85); color: #fde047; border-color: rgba(250, 204, 21, 0.45); }
+
+    /* 진행률 바 */
+    .progress-card {
+      background: var(--card); border: 1px solid var(--line-soft); border-radius: 16px;
+      padding: 14px 18px; margin-bottom: 14px;
+    }
+    .progress-track {
+      height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08);
+      overflow: hidden; margin-top: 8px;
+    }
+    .progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #a855f7, #facc15);
+      transition: width 0.25s ease;
+    }
+
+    /* 조 탭 */
+    .group-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .group-tabs button { padding: 10px 14px; border-radius: 12px; }
+    .group-tabs button.done:not(.active) {
+      border-color: rgba(74, 222, 128, 0.5);
+      color: #86efac;
+    }
+
+    /* 카드 & 그리드 */
+    .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .grid-2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line-soft);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
+    }
+
+    /* 후보 카드 (복면가왕 무대 카드) */
+    .cand-card {
+      position: relative;
+      background: linear-gradient(160deg, rgba(31, 22, 62, 0.92), rgba(13, 10, 28, 0.96));
+      border: 1px solid rgba(250, 204, 21, 0.2);
+      border-radius: 18px;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+      transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .cand-card:hover { transform: translateY(-3px); border-color: rgba(250, 204, 21, 0.55); }
+    .cand-card.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold) inset, 0 0 26px rgba(250, 204, 21, 0.28);
+    }
+    .cand-slot {
+      position: absolute; top: 12px; left: 12px;
+      font-size: 12px; font-weight: 800; color: #fde047;
+      background: rgba(250, 204, 21, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.3);
+      padding: 3px 9px; border-radius: 999px;
+    }
+    .cand-chosen-tag {
+      position: absolute; top: 12px; right: 12px;
+      font-size: 11px; font-weight: 800; color: #052e16;
+      background: #4ade80; padding: 3px 9px; border-radius: 999px;
+    }
+    .mask-avatar {
+      width: 68px; height: 68px; border-radius: 22px; margin-top: 14px;
+      display: grid; place-items: center; font-size: 34px;
+      background: radial-gradient(circle at 30% 30%, rgba(250, 204, 21, 0.35), rgba(168, 85, 247, 0.22));
+      border: 1px solid rgba(250, 204, 21, 0.4);
+    }
+    .cand-name { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .cand-card button { width: 100%; margin-top: 6px; padding: 12px; font-size: 15px; }
+
+    /* 결과 게이지 */
+    .result-box { width: 100%; margin-top: 4px; text-align: left; }
+    .result-bar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 5px; }
+    .result-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #fde047); }
+
+    /* KPI / 폼 / 관리자 */
+    .kpi { font-size: 28px; font-weight: 900; margin-top: 6px; color: #fef08a; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .msg {
+      margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+      background: var(--card-inner); border: 1px solid var(--line-soft); font-size: 14px;
+    }
+    .hidden { display: none !important; }
+    input {
+      padding: 10px 13px; border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(6, 4, 17, 0.9); color: #fff; font-size: 14px; outline: none;
+    }
+    input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.18); }
+    .edit-group { border: 1px solid var(--line-soft); border-radius: 14px; padding: 12px; background: var(--card-inner); margin-bottom: 12px; }
+    .edit-row { display: grid; grid-template-columns: 76px 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .edit-row:last-child { margin-bottom: 0; }
+    .breakdown { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
+    .breakdown span {
+      padding: 5px 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line-soft);
+    }
+
+    /* 토스트 */
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+      background: #1e163d; color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.45);
+      padding: 12px 20px; border-radius: 999px; font-weight: 700; font-size: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0; pointer-events: none; transition: all 0.22s ease; z-index: 999;
+      max-width: 92vw; text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 560px) {
+      .stage-header { padding: 16px; }
+      .brand h1 { font-size: 19px; }
+      .edit-row { grid-template-columns: 64px 1fr auto; }
+    }
   </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="header">
-    <div>
-      <h1 style="margin:0;font-size:24px;">복면가왕 실시간 투표</h1>
-      <div class="row" style="margin-top:6px;">
-        <span id="statusBadge" class="badge">확인 중</span>
-        <span id="revealBadge" class="badge hidden">결과 공개됨</span>
-        <span id="connText" class="muted">Supabase 연결 대기 중...</span>
+  <!-- 상단 무대 헤더 -->
+  <header class="stage-header">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">👑</div>
+      <div>
+        <h1>복면가왕 실시간 투표</h1>
+        <div class="brand-sub">
+          <span id="statusBadge" class="badge">확인 중</span>
+          <span id="revealBadge" class="badge hidden">✨ 결과 공개됨</span>
+          <span id="connText" class="muted">연결 대기 중...</span>
+        </div>
       </div>
     </div>
     <div class="tabs">
-      <button id="tabVote" class="active" onclick="switchMode('vote')">투표하기</button>
-      <button id="tabAdmin" onclick="switchMode('admin')">관리자·모니터 모드</button>
+      <button id="tabVote" class="active" onclick="switchMode('vote')">🎤 투표하기</button>
+      <button id="tabAdmin" onclick="switchMode('admin')">🛡️ 관리자 모드</button>
     </div>
-  </div>
+  </header>
 
   <!-- ========== 투표자 화면 ========== -->
   <section id="viewVote">
+    <div class="progress-card">
+      <div class="row" style="justify-content:space-between;">
+        <span style="font-weight:700;font-size:14px;">나의 경연 투표 현황</span>
+        <span id="myVoteSummary" class="badge">0 / 5조 완료</span>
+      </div>
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+    </div>
+
     <div class="group-tabs" id="voterGroupTabs"></div>
+
     <div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px;">
         <div>
-          <h2 id="voterGroupTitle" style="margin:0;font-size:20px;">조 선택</h2>
-          <div class="muted">각 조에 1표씩 행사할 수 있으며, 투표 마감 전에는 언제든 수정할 수 있습니다.</div>
+          <h2 id="voterGroupTitle" style="margin:0;font-size:21px;">조 선택</h2>
+          <div class="muted" style="margin-top:4px;">각 조당 1표씩 행사할 수 있으며, 마감 전에는 언제든 선택을 바꿀 수 있습니다.</div>
         </div>
-        <div id="myVoteSummary" class="badge">내 투표: 0 / 5조</div>
       </div>
       <div id="voterCandidates" class="grid"></div>
-      <div id="voteMsg" class="msg">원하는 후보를 선택해 투표하세요.</div>
+      <div id="voteMsg" class="msg">원하는 복면가수의 카드를 눌러 소중한 한 표를 행사하세요.</div>
     </div>
   </section>
 
   <!-- ========== 관리자·모니터 통합 화면 ========== -->
   <section id="viewAdmin" class="hidden">
-    <!-- 비밀번호 잠금 -->
-    <div id="adminGate" class="card" style="max-width:420px;">
-      <h3 style="margin-top:0;">관리자·모니터 모드 인증</h3>
-      <p class="muted">DB의 <code>app_secrets.admin_password</code>로 서버 측 검증합니다. (초기 기본값: <code>1234</code>)</p>
-      <div class="row">
-        <input id="adminPw" type="password" placeholder="관리자 비밀번호" style="flex:1;" onkeydown="if(event.key==='Enter') unlockAdmin()" />
-        <button class="primary" onclick="unlockAdmin()">입장</button>
+    <!-- 비밀번호 잠금 (보안: DB 테이블명/초기 비밀번호 노출 제거) -->
+    <div id="adminGate" class="card" style="max-width:420px;margin:28px auto;text-align:center;">
+      <div style="font-size:40px;margin-bottom:6px;">🔐</div>
+      <h3 style="margin:0 0 8px;">관리자·모니터 모드 인증</h3>
+      <p class="muted" style="margin:0 0 16px;">운영진 전용 인증 화면입니다. 비밀번호를 입력하세요.</p>
+      <div class="row" style="justify-content:center;">
+        <input id="adminPw" type="password" placeholder="관리자 비밀번호" style="flex:1;min-width:180px;" autocomplete="current-password" onkeydown="if(event.key==='Enter') unlockAdmin()" />
+        <button class="gold" onclick="unlockAdmin()">입장</button>
       </div>
-      <div id="adminErr" class="muted" style="color:#fca5a5;margin-top:8px;"></div>
+      <div id="adminErr" class="muted" style="color:#fca5a5;margin-top:10px;min-height:18px;"></div>
     </div>
 
     <!-- 통합 패널 -->
     <div id="adminPanel" class="hidden">
-      <!-- 상단 제어 바 -->
       <div class="card" style="margin-bottom:14px;">
         <div class="row" style="justify-content:space-between;">
           <div class="row">
-            <button id="btnToggleVote" class="ok" onclick="toggleVoteStatus()">투표 마감하기</button>
-            <button id="btnToggleReveal" class="warn" onclick="toggleReveal()">결과 공개하기</button>
+            <button id="btnToggleVote" class="danger" onclick="toggleVoteStatus()">투표 마감하기</button>
+            <button id="btnToggleReveal" class="gold" onclick="toggleReveal()">결과 공개하기</button>
             <button id="btnPause" onclick="togglePause()">모니터링 일시정지</button>
-            <button class="primary" onclick="recordSnapshot()">지금 스냅샷 기록</button>
+            <button class="purple" onclick="recordSnapshot()">지금 스냅샷 기록</button>
           </div>
           <div class="muted" id="lastSync">마지막 갱신: -</div>
         </div>
       </div>
 
-      <!-- KPI -->
       <div class="grid" style="margin-bottom:14px;">
         <div class="card"><div class="muted">전체 누적 투표수 (5조 합계)</div><div id="kpiAllTotal" class="kpi">0</div></div>
         <div class="card"><div class="muted">선택 조 투표수</div><div id="kpiGroupTotal" class="kpi">0</div></div>
-        <div class="card"><div class="muted">투표 상태 / 공개 여부</div><div id="kpiState" class="kpi" style="font-size:18px;">-</div></div>
+        <div class="card"><div class="muted">투표 상태 / 공개 여부</div><div id="kpiState" class="kpi" style="font-size:19px;">-</div></div>
       </div>
 
-      <!-- 조 선택 필터 -->
       <div class="group-tabs" id="adminGroupTabs"></div>
 
-      <!-- 차트 영역 -->
       <div class="grid-2" style="margin-bottom:14px;">
         <div class="card">
           <h3 id="pieTitle" style="margin-top:0;">득표율 분포 (원그래프)</h3>
@@ -126,13 +317,12 @@
         <div class="card">
           <h3 id="lineTitle" style="margin-top:0;">시간대별 누적 추이 (꺾은선 그래프)</h3>
           <canvas id="lineChart"></canvas>
-          <div class="muted" style="margin-top:8px;">※ 700명 스파이크 방어를 위해 스냅샷은 10초 간격으로 기록됩니다.</div>
+          <div class="muted" style="margin-top:8px;">※ 동시 접속 부하 방지를 위해 스냅샷은 10초 간격으로 기록됩니다.</div>
         </div>
       </div>
 
-      <!-- 실시간 조/후보 이름 편집 -->
       <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
           <h3 style="margin:0;">조 및 후보 이름 실시간 수정</h3>
           <span id="editMsg" class="muted">저장 즉시 투표자 화면과 차트에 반영됩니다.</span>
         </div>
@@ -142,6 +332,8 @@
   </section>
 </div>
 
+<div id="toast" class="toast"></div>
+
 <script>
   // ===== [설정] Supabase 프로젝트 정보만 교체하세요 =====
   const SUPABASE_URL = "https://nkqzsrqeahzbhvetyiks.supabase.co";
@@ -150,21 +342,22 @@
 
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  // 브라우저 단위 고유 투표자 키 (실서비스는 로그인 UID 또는 인증 토큰 권장)
   const voterKey = localStorage.getItem("mask_voter_key_v2") || (() => {
     const id = crypto.randomUUID();
     localStorage.setItem("mask_voter_key_v2", id);
     return id;
   })();
 
+  const MASK_ICONS = ["🎭", "🦁", "🦉", "🦊", "👑", "🦄", "🐺", "🦅", "🐯", "🦢", "🦚", "🐲", "🦇", "🐼", "🌙"];
+
   let settings = { vote_status: "open", reveal_results: false };
   let groups = [];
   let candidates = [];
   let snapshots = [];
-  let myVotes = {}; // { "1": "g1_1", ... }
+  let myVotes = {};
 
   let voterSelectedGroup = 1;
-  let adminSelectedGroup = "all"; // "all" or 1..5
+  let adminSelectedGroup = "all";
   let adminPassword = "";
   let adminUnlocked = false;
   let submitting = false;
@@ -174,6 +367,15 @@
   let lineChart = null;
   let snapTimer = null;
   let pollTimer = null;
+  let toastTimer = null;
+
+  function showToast(text) {
+    const el = document.getElementById("toast");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
 
   function switchMode(mode) {
     const isAdmin = mode === "admin";
@@ -187,23 +389,27 @@
   async function unlockAdmin() {
     const pw = document.getElementById("adminPw").value;
     const errEl = document.getElementById("adminErr");
-    errEl.textContent = "확인 중...";
+    if (!pw) { errEl.textContent = "비밀번호를 입력해 주세요."; return; }
+    errEl.textContent = "인증 중...";
+
     const { data, error } = await sb.rpc("verify_admin_password", { p_password: pw });
     if (error || !data) {
-      errEl.textContent = error ? "오류: " + error.message : "비밀번호가 일치하지 않습니다.";
+      errEl.textContent = error ? "인증 오류가 발생했습니다." : "비밀번호가 일치하지 않습니다.";
       return;
     }
+
     adminPassword = pw;
     adminUnlocked = true;
     errEl.textContent = "";
+    document.getElementById("adminPw").value = "";
     document.getElementById("adminGate").classList.add("hidden");
     document.getElementById("adminPanel").classList.remove("hidden");
     initCharts();
     renderEditor();
     await loadSnapshots();
     renderAdmin();
+    showToast("관리자 모드로 입장했습니다.");
 
-    // 스파이크 방어: 10초 주기 스냅샷 기록 + 20초 폴백 동기화
     clearInterval(snapTimer);
     clearInterval(pollTimer);
     snapTimer = setInterval(() => { if (!paused && adminUnlocked) recordSnapshot(); }, 10000);
@@ -240,46 +446,56 @@
 
   function renderStatusBadges() {
     const sbEl = document.getElementById("statusBadge");
-    sbEl.textContent = settings.vote_status === "open" ? "투표 진행 중" : "투표 마감";
+    sbEl.textContent = settings.vote_status === "open" ? "● 투표 진행 중" : "■ 투표 마감";
     sbEl.className = "badge " + settings.vote_status;
 
     const rvEl = document.getElementById("revealBadge");
     rvEl.className = settings.reveal_results ? "badge reveal" : "badge hidden";
   }
 
-  // ===== 투표자 화면 렌더 =====
   function renderVoter() {
     const tabs = document.getElementById("voterGroupTabs");
     tabs.innerHTML = groups.map(g => {
       const done = Boolean(myVotes[String(g.id)]);
-      return `<button class="${voterSelectedGroup === g.id ? "active" : ""}" onclick="selectVoterGroup(${g.id})">${g.name}${done ? " ✓" : ""}</button>`;
+      const cls = [voterSelectedGroup === g.id ? "active" : "", done ? "done" : ""].filter(Boolean).join(" ");
+      return `<button class="${cls}" onclick="selectVoterGroup(${g.id})">${escapeHtml(g.name)}${done ? " ✓" : ""}</button>`;
     }).join("");
 
+    const votedCount = Object.keys(myVotes).length;
+    const totalGroups = groups.length || 5;
+    document.getElementById("myVoteSummary").textContent = `${votedCount} / ${totalGroups}조 완료`;
+    document.getElementById("progressFill").style.width = `${Math.min(100, (votedCount / totalGroups) * 100)}%`;
+
     const curGroup = groups.find(g => g.id === voterSelectedGroup);
-    document.getElementById("voterGroupTitle").textContent = curGroup ? curGroup.name : `${voterSelectedGroup}조`;
-    document.getElementById("myVoteSummary").textContent = `내 투표: ${Object.keys(myVotes).length} / 5조`;
+    document.getElementById("voterGroupTitle").textContent = curGroup ? `🎭 ${curGroup.name}` : `${voterSelectedGroup}조`;
 
     const list = candidates.filter(c => c.group_id === voterSelectedGroup);
     const total = list.reduce((sum, c) => sum + Number(c.votes || 0), 0);
     const myChoice = myVotes[String(voterSelectedGroup)] || null;
     const isClosed = settings.vote_status !== "open";
 
-    document.getElementById("voterCandidates").innerHTML = list.map(c => {
+    document.getElementById("voterCandidates").innerHTML = list.map((c, idx) => {
       const isMine = myChoice === c.id;
       const pct = total ? ((Number(c.votes) / total) * 100).toFixed(1) : "0.0";
+      const icon = MASK_ICONS[((c.group_id - 1) * 3 + idx) % MASK_ICONS.length];
       const resultHtml = settings.reveal_results ? `
-        <div style="margin-top:4px;">
-          <div class="muted"><strong>${Number(c.votes).toLocaleString()}표</strong> (${pct}%)</div>
+        <div class="result-box">
+          <div class="row" style="justify-content:space-between;font-size:13px;">
+            <strong style="color:#fde047;">${Number(c.votes).toLocaleString()}표</strong>
+            <span class="muted">${pct}%</span>
+          </div>
           <div class="result-bar"><div class="result-fill" style="width:${pct}%"></div></div>
         </div>
       ` : "";
-      const btnLabel = isMine ? "내 선택 (투표 완료)" : myChoice ? "이 후보로 변경" : "투표하기";
+      const btnLabel = isMine ? "✓ 내 선택 (투표 완료)" : myChoice ? "이 후보로 변경" : "투표하기";
       return `
         <div class="cand-card ${isMine ? "selected" : ""}">
-          <div class="muted">${c.slot_no}번 후보</div>
-          <div style="font-size:20px;font-weight:800;">${escapeHtml(c.name)}</div>
+          <span class="cand-slot">${c.slot_no}번</span>
+          ${isMine ? `<span class="cand-chosen-tag">선택됨</span>` : ""}
+          <div class="mask-avatar" aria-hidden="true">${icon}</div>
+          <div class="cand-name">${escapeHtml(c.name)}</div>
           ${resultHtml}
-          <button class="${isMine ? "ok" : "primary"}" ${isClosed || submitting ? "disabled" : ""} onclick="castVote(${c.group_id}, '${c.id}')">
+          <button class="${isMine ? "ok" : "gold"}" ${isClosed || submitting ? "disabled" : ""} onclick="castVote(${c.group_id}, '${c.id}')">
             ${btnLabel}
           </button>
         </div>
@@ -307,24 +523,32 @@
     submitting = false;
 
     if (error) {
-      msg.textContent = "오류: " + error.message;
+      msg.textContent = "오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
+      showToast("투표 처리 오류");
       renderVoter();
       return;
     }
     if (!data?.ok) {
       msg.textContent = data?.reason === "VOTE_CLOSED" ? "현재 투표가 마감되었습니다." : "투표 처리에 실패했습니다.";
+      showToast(msg.textContent);
       await refreshAll();
       return;
     }
 
     myVotes[String(groupId)] = candidateId;
-    if (data.action === "CREATED") msg.textContent = "투표 완료! 다른 조도 투표하거나 마감 전 수정할 수 있습니다.";
-    else if (data.action === "UPDATED") msg.textContent = "투표가 변경되었습니다.";
-    else msg.textContent = "이미 선택한 후보입니다.";
+    if (data.action === "CREATED") {
+      msg.textContent = "투표 완료! 다른 조도 투표하거나 마감 전 수정할 수 있습니다.";
+      showToast("투표가 완료되었습니다! 🎤");
+    } else if (data.action === "UPDATED") {
+      msg.textContent = "투표가 변경되었습니다.";
+      showToast("투표가 변경되었습니다.");
+    } else {
+      msg.textContent = "이미 선택한 후보입니다.";
+      showToast("이미 선택한 후보입니다.");
+    }
     await refreshAll();
   }
 
-  // ===== 관리자·모니터 화면 렌더 =====
   function renderAdmin() {
     const allTotal = candidates.reduce((s, c) => s + Number(c.votes || 0), 0);
     const filtered = adminSelectedGroup === "all"
@@ -343,7 +567,7 @@
 
     const btnRev = document.getElementById("btnToggleReveal");
     btnRev.textContent = settings.reveal_results ? "결과 숨기기" : "결과 공개하기";
-    btnRev.className = settings.reveal_results ? "warn" : "primary";
+    btnRev.className = settings.reveal_results ? "purple" : "gold";
 
     const aTabs = document.getElementById("adminGroupTabs");
     aTabs.innerHTML = [
@@ -361,9 +585,13 @@
 
   function initCharts() {
     if (pieChart) return;
+    const palette = ["#facc15", "#a855f7", "#38bdf8", "#4ade80", "#fb7185"];
+    Chart.defaults.color = "#cbd5e1";
+    Chart.defaults.borderColor = "rgba(148, 163, 184, 0.14)";
+
     pieChart = new Chart(document.getElementById("pieChart"), {
       type: "pie",
-      data: { labels: [], datasets: [{ data: [] }] },
+      data: { labels: [], datasets: [{ data: [], backgroundColor: palette, borderColor: "#0b0720", borderWidth: 2 }] },
       options: { responsive: true, animation: false }
     });
     lineChart = new Chart(document.getElementById("lineChart"), {
@@ -375,6 +603,7 @@
 
   function updateCharts() {
     if (!pieChart || !lineChart) return;
+    const palette = ["#facc15", "#a855f7", "#38bdf8", "#4ade80", "#fb7185"];
     const isAll = adminSelectedGroup === "all";
     const labels = [];
     const dataVals = [];
@@ -393,12 +622,14 @@
       });
 
       lineChart.data.labels = snapshots.map(s => new Date(s.recorded_at).toLocaleTimeString("ko-KR"));
-      lineChart.data.datasets = groups.map(g => {
+      lineChart.data.datasets = groups.map((g, i) => {
         const gIds = candidates.filter(c => c.group_id === g.id).map(c => c.id);
         return {
           label: g.name,
           data: snapshots.map(s => gIds.reduce((sum, id) => sum + Number(s.totals?.[id] ?? 0), 0)),
-          tension: 0.2
+          borderColor: palette[i % palette.length],
+          backgroundColor: palette[i % palette.length],
+          tension: 0.25
         };
       });
     } else {
@@ -416,10 +647,12 @@
       });
 
       lineChart.data.labels = snapshots.map(s => new Date(s.recorded_at).toLocaleTimeString("ko-KR"));
-      lineChart.data.datasets = list.map(c => ({
+      lineChart.data.datasets = list.map((c, i) => ({
         label: c.name,
         data: snapshots.map(s => Number(s.totals?.[c.id] ?? 0)),
-        tension: 0.2
+        borderColor: palette[i % palette.length],
+        backgroundColor: palette[i % palette.length],
+        tension: 0.25
       }));
     }
 
@@ -452,6 +685,7 @@
       p_vote_status: next,
       p_reveal_results: settings.reveal_results
     });
+    showToast(next === "open" ? "투표가 다시 열렸습니다." : "투표가 마감되었습니다.");
     await refreshAll();
   }
 
@@ -462,6 +696,7 @@
       p_vote_status: settings.vote_status,
       p_reveal_results: next
     });
+    showToast(next ? "투표 결과를 모두에게 공개했습니다!" : "투표 결과를 다시 숨겼습니다.");
     await refreshAll();
   }
 
@@ -470,7 +705,6 @@
     document.getElementById("btnPause").textContent = paused ? "모니터링 재개" : "모니터링 일시정지";
   }
 
-  // ===== 실시간 조/후보 이름 수정 =====
   function renderEditor() {
     document.getElementById("editorWrap").innerHTML = groups.map(g => {
       const list = candidates.filter(c => c.group_id === g.id);
@@ -479,7 +713,7 @@
           <div class="edit-row">
             <span class="muted"><strong>${g.id}조 이름</strong></span>
             <input id="edit_g_${g.id}" value="${escapeAttr(g.name)}" />
-            <button class="primary" onclick="saveGroupName(${g.id})">조 저장</button>
+            <button class="gold" onclick="saveGroupName(${g.id})">조 저장</button>
           </div>
           ${list.map(c => `
             <div class="edit-row">
@@ -499,7 +733,9 @@
     const { data, error } = await sb.rpc("admin_update_group_name", {
       p_password: adminPassword, p_group_id: groupId, p_name: name
     });
-    document.getElementById("editMsg").textContent = (error || !data?.ok) ? "조 이름 저장 실패" : `'${name}'으로 반영되었습니다.`;
+    const ok = !error && data?.ok;
+    document.getElementById("editMsg").textContent = ok ? `'${name}'으로 반영되었습니다.` : "조 이름 저장 실패";
+    if (ok) showToast(`조 이름이 '${name}'으로 변경되었습니다.`);
     await refreshAll();
   }
 
@@ -509,7 +745,9 @@
     const { data, error } = await sb.rpc("admin_update_candidate_name", {
       p_password: adminPassword, p_candidate_id: candidateId, p_name: name
     });
-    document.getElementById("editMsg").textContent = (error || !data?.ok) ? "후보 이름 저장 실패" : `'${name}'으로 반영되었습니다.`;
+    const ok = !error && data?.ok;
+    document.getElementById("editMsg").textContent = ok ? `'${name}'으로 반영되었습니다.` : "후보 이름 저장 실패";
+    if (ok) showToast(`후보 이름이 '${name}'으로 변경되었습니다.`);
     await refreshAll();
   }
 
@@ -518,7 +756,6 @@
   }
   function escapeAttr(str) { return escapeHtml(str); }
 
-  // ===== Realtime 구독 =====
   sb.channel("mask-vote-realtime")
     .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, () => { if (!paused) refreshAll(); })
     .on("postgres_changes", { event: "*", schema: "public", table: "groups" }, () => { if (!paused) refreshAll(); })
