@@ -7,7 +7,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <style>
-    /* 이유: CSS 변수로 색·간격·안전영역을 한곳에 모아 테마 일관성과 다크 대비를 유지한다. */
     :root {
       --bg-base: #090714;
       --stage-top: #1a1233;
@@ -16,6 +15,7 @@
       --ink: #f8fafc;
       --muted: #b0b6cb;
       --gold: #f3c64f;
+      --gold-bright: #fde047;
       --gold-ink: #1b1303;
       --violet: #8b5cf6;
       --ok: #34d399;
@@ -45,7 +45,6 @@
       padding: 16px 16px calc(76px + var(--safe-bottom));
     }
 
-    /* 무대 헤더 */
     .header {
       display: flex;
       justify-content: space-between;
@@ -58,7 +57,6 @@
       border: 1px solid var(--line);
     }
     .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
-    /* 이유: 이모지 대신 SVG 가면 마크를 써서 iOS/Android/Windows 간 렌더링 차이를 없앤다. */
     .mask-emblem {
       width: 48px; height: 48px; flex: 0 0 auto;
       border-radius: 14px;
@@ -88,7 +86,6 @@
     .pill.closed { color: #fca5a5; border-color: rgba(248, 113, 113, 0.4); background: rgba(239, 68, 68, 0.14); }
     .pill.reveal { color: #fde68a; border-color: rgba(243, 198, 79, 0.5); background: rgba(243, 198, 79, 0.16); }
 
-    /* 버튼 */
     .mode-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
     button {
       appearance: none;
@@ -101,7 +98,7 @@
       font-family: inherit;
       font-size: 14px;
       font-weight: 700;
-      min-height: 42px; /* 이유: 모바일 터치 타깃 최소 기준(40px+) 확보 */
+      min-height: 42px;
       touch-action: manipulation;
       transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
     }
@@ -124,7 +121,6 @@
       border-color: rgba(248, 113, 113, 0.55);
     }
 
-    /* 진행 바 */
     .progress-box {
       margin-top: 16px;
       padding: 14px 18px;
@@ -136,7 +132,6 @@
     .progress-rail { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 8px; }
     .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--violet), var(--gold)); transition: width 0.25s ease; }
 
-    /* 조 탭: 가로 스크롤 스냅으로 기기별 줄바꿈 깨짐 방지 */
     .group-strip {
       display: flex;
       gap: 8px;
@@ -158,7 +153,6 @@
       color: #a7f3d0;
     }
 
-    /* 카드 & 후보 그리드 */
     .card {
       background: var(--panel);
       border: 1px solid var(--line-subtle);
@@ -184,12 +178,18 @@
       border-radius: 16px;
       background: linear-gradient(165deg, rgba(35, 25, 68, 0.88), var(--panel-alt));
       border: 1px solid var(--line);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .candidate.selected {
-      border-color: var(--gold);
-      box-shadow: inset 0 0 0 1px rgba(243, 198, 79, 0.65);
+      border-color: var(--ok);
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.45);
     }
-    .cand-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .candidate.leader {
+      border-color: var(--gold-bright);
+      background: linear-gradient(165deg, rgba(72, 50, 14, 0.52), rgba(18, 13, 30, 0.96));
+      box-shadow: inset 0 0 0 1px rgba(253, 224, 71, 0.6), 0 0 24px rgba(243, 198, 79, 0.18);
+    }
+    .cand-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .slot-chip {
       font-size: 12px; font-weight: 800; letter-spacing: 0.06em;
       color: #fde68a; background: rgba(243, 198, 79, 0.14);
@@ -200,12 +200,25 @@
       font-size: 11px; font-weight: 800; color: #042f2e;
       background: var(--ok); padding: 3px 9px; border-radius: 999px;
     }
+    .crown-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 12px; font-weight: 800; color: #1b1303;
+      background: linear-gradient(135deg, #fef08a, #facc15);
+      padding: 3px 9px; border-radius: 999px;
+    }
+    .cand-name-row {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-top: 14px;
+    }
     .cand-name { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; word-break: keep-all; }
+    .candidate.leader .cand-name { color: #fef08a; }
+    .crown-inline { font-size: 22px; line-height: 1; }
 
     .meter-wrap { display: flex; flex-direction: column; gap: 6px; }
     .meter-meta { display: flex; justify-content: space-between; font-size: 13px; }
     .meter-rail { height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
-    .meter-fill { height: 100%; background: linear-gradient(90deg, #d97706, #fde68a); }
+    .meter-fill { height: 100%; background: linear-gradient(90deg, #64748b, #94a3b8); transition: width 0.3s ease; }
+    .candidate.leader .meter-fill { background: linear-gradient(90deg, #d97706, #fde047); }
 
     .notice {
       margin-top: 14px;
@@ -216,7 +229,6 @@
       font-size: 14px;
     }
 
-    /* 관리자/모니터 */
     .gate { max-width: 420px; margin: 32px auto 0; }
     .gate-row { display: flex; gap: 8px; margin-top: 14px; }
     input[type="password"], input[type="text"] {
@@ -227,7 +239,7 @@
       background: #080612;
       color: var(--ink);
       font-family: inherit;
-      font-size: 15px; /* 이유: iOS Safari 입력 시 자동 줌인(16px 미만) 방지 */
+      font-size: 15px;
       outline: none;
     }
     input:focus { border-color: var(--gold); }
@@ -290,7 +302,7 @@
           </svg>
         </div>
         <div>
-          <h1>제 36회 금나리축제 실시간투표</h1>
+          <h1>제 36회 금나리축제 실시간 투표</h1>
           <div class="meta-row">
             <span id="statusPill" class="pill">확인 중</span>
             <span id="revealPill" class="pill reveal hidden">결과 공개됨</span>
@@ -304,12 +316,11 @@
       </nav>
     </header>
 
-    <!-- 투표자 화면 -->
     <main id="viewVote">
       <div class="progress-box">
         <div class="progress-top">
           <span>나의 투표 진행률</span>
-          <span id="progressText">0 / 5조 완료</span>
+          <span id="progressText">0 / 4조 완료</span>
         </div>
         <div class="progress-rail"><div id="progressBar" class="progress-bar"></div></div>
       </div>
@@ -326,7 +337,6 @@
       </section>
     </main>
 
-    <!-- 관리자·모니터 통합 화면 -->
     <section id="viewAdmin" class="hidden">
       <div id="adminGate" class="card gate">
         <h3 style="margin:0 0 6px;">관리·모니터 모드 인증</h3>
@@ -379,10 +389,8 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
-    // ===== Supabase 연결 정보 =====
     const SUPABASE_URL = "https://nkqzsrqeahzbhvetyiks.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_4qGXV5DCoZZfWbvA-m6r7w_OYNMKwEl";
-    // ============================
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -409,6 +417,8 @@
 
     let pieChart = null;
     let refreshTimer = null;
+    let voterPollTimer = null;
+    let realtimeChannel = null;
     let toastTimer = null;
     let confirmArmed = { vote: false, reveal: false };
 
@@ -432,6 +442,96 @@
     function scheduleRefresh(delayMs = 180) {
       clearTimeout(refreshTimer);
       refreshTimer = setTimeout(refreshAll, delayMs);
+    }
+
+    async function fetchPublicState() {
+      try {
+        const res = await fetch("/api/state", { cache: "no-store" });
+        if (!res.ok) return false;
+        const json = await res.json();
+        if (!json?.ok) return false;
+
+        settings = json.settings || settings;
+        groups = json.groups || [];
+        candidates = json.candidates || [];
+        if (groups.length && !groups.some(g => g.id === voterGroupId)) {
+          voterGroupId = groups[0].id;
+        }
+        document.getElementById("connText").textContent = "자동 동기화 중";
+        renderMeta();
+        renderVoter();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function loadMyVotesOnce() {
+      const { data } = await sb.rpc("get_my_votes", { p_voter_key: voterKey });
+      if (data && typeof data === "object") {
+        myVotes = data;
+        renderVoter();
+      }
+    }
+
+    async function refreshAll() {
+      const [sRes, gRes, cRes, mvRes] = await Promise.all([
+        sb.from("settings").select("*").eq("id", 1).single(),
+        sb.from("groups").select("*").order("id"),
+        sb.from("candidates").select("*").order("group_id").order("slot_no"),
+        sb.rpc("get_my_votes", { p_voter_key: voterKey })
+      ]);
+
+      if (sRes.error || gRes.error || cRes.error) {
+        document.getElementById("connText").textContent = "연결 재시도 중";
+        return;
+      }
+
+      settings = sRes.data || settings;
+      groups = gRes.data || [];
+      candidates = cRes.data || [];
+      if (mvRes.data && typeof mvRes.data === "object") myVotes = mvRes.data;
+      if (groups.length && !groups.some(g => g.id === voterGroupId)) {
+        voterGroupId = groups[0].id;
+      }
+
+      document.getElementById("connText").textContent = adminUnlocked ? "관리자 실시간 연결됨" : "실시간 연결됨";
+      renderMeta();
+      renderVoter();
+
+      if (adminUnlocked) {
+        buildEditorOnce();
+        syncEditorInputs();
+        renderAdminToolbar();
+        renderPie();
+      }
+    }
+
+    function startSyncStrategy() {
+      clearTimeout(voterPollTimer);
+      if (realtimeChannel) {
+        sb.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+
+      if (adminUnlocked) {
+        realtimeChannel = sb.channel("admin-realtime-v4")
+          .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, () => scheduleRefresh())
+          .on("postgres_changes", { event: "*", schema: "public", table: "groups" }, () => scheduleRefresh())
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "candidates" }, applyCandidatePatch)
+          .on("postgres_changes", { event: "INSERT", schema: "public", table: "candidates" }, () => scheduleRefresh())
+          .subscribe();
+      } else {
+        const pollLoop = async () => {
+          if (!document.hidden && !voteBusy) {
+            const ok = await fetchPublicState();
+            if (!ok) await refreshAll();
+          }
+          const nextDelay = 3000 + Math.floor(Math.random() * 1200);
+          voterPollTimer = setTimeout(pollLoop, nextDelay);
+        };
+        voterPollTimer = setTimeout(pollLoop, 3000);
+      }
     }
 
     async function unlockAdmin() {
@@ -459,10 +559,8 @@
       document.getElementById("adminPanel").classList.remove("hidden");
 
       initPie();
-      buildEditorOnce();
-      syncEditorInputs();
-      renderAdminToolbar();
-      renderPie();
+      await refreshAll();
+      startSyncStrategy();
       toast("관리자·모니터 모드로 진입했습니다.");
     }
 
@@ -472,37 +570,8 @@
       confirmArmed = { vote: false, reveal: false };
       document.getElementById("adminPanel").classList.add("hidden");
       document.getElementById("adminGate").classList.remove("hidden");
+      startSyncStrategy();
       toast("관리자 모드를 잠갔습니다.");
-    }
-
-    async function refreshAll() {
-      const [sRes, gRes, cRes, mvRes] = await Promise.all([
-        sb.from("settings").select("*").eq("id", 1).single(),
-        sb.from("groups").select("*").order("id"),
-        sb.from("candidates").select("*").order("group_id").order("slot_no"),
-        sb.rpc("get_my_votes", { p_voter_key: voterKey })
-      ]);
-
-      if (sRes.error || gRes.error || cRes.error) {
-        document.getElementById("connText").textContent = "연결 재시도 중";
-        return;
-      }
-
-      settings = sRes.data || settings;
-      groups = gRes.data || [];
-      candidates = cRes.data || [];
-      myVotes = mvRes.data || {};
-
-      document.getElementById("connText").textContent = "실시간 연결됨";
-      renderMeta();
-      renderVoter();
-
-      if (adminUnlocked) {
-        buildEditorOnce();
-        syncEditorInputs();
-        renderAdminToolbar();
-        renderPie();
-      }
     }
 
     function renderMeta() {
@@ -523,7 +592,7 @@
       }).join("");
 
       const count = Object.keys(myVotes).length;
-      const totalGroups = groups.length || 5;
+      const totalGroups = groups.length || 4;
       document.getElementById("progressText").textContent = `${count} / ${totalGroups}조 완료`;
       document.getElementById("progressBar").style.width = `${Math.min(100, (count / totalGroups) * 100)}%`;
 
@@ -532,16 +601,20 @@
 
       const list = candidates.filter(c => c.group_id === voterGroupId);
       const total = list.reduce((sum, c) => sum + Number(c.votes || 0), 0);
+      const maxVotes = list.reduce((m, c) => Math.max(m, Number(c.votes || 0)), 0);
       const myChoice = myVotes[String(voterGroupId)] || null;
       const closed = settings.vote_status !== "open";
 
       document.getElementById("voterCandidates").innerHTML = list.map(c => {
+        const votes = Number(c.votes || 0);
         const selected = myChoice === c.id;
-        const pct = total ? ((Number(c.votes) / total) * 100).toFixed(1) : "0.0";
+        const isLeader = settings.reveal_results && maxVotes > 0 && votes === maxVotes;
+        const pct = total ? ((votes / total) * 100).toFixed(1) : "0.0";
+
         const resultBlock = settings.reveal_results ? `
           <div class="meter-wrap">
             <div class="meter-meta">
-              <strong>${Number(c.votes).toLocaleString()}표</strong>
+              <strong style="color:${isLeader ? "#fde047" : "#f8fafc"};">${votes.toLocaleString()}표</strong>
               <span class="muted">${pct}%</span>
             </div>
             <div class="meter-rail"><div class="meter-fill" style="width:${pct}%"></div></div>
@@ -550,13 +623,19 @@
 
         const btnText = selected ? "선택됨" : myChoice ? "이 후보로 변경" : "투표하기";
         return `
-          <article class="candidate ${selected ? "selected" : ""}">
+          <article class="candidate ${selected ? "selected" : ""} ${isLeader ? "leader" : ""}">
             <div>
               <div class="cand-head">
-                <span class="slot-chip">${c.slot_no}번</span>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="slot-chip">${c.slot_no}번</span>
+                  ${isLeader ? `<span class="crown-chip">👑 1위</span>` : ""}
+                </div>
                 ${selected ? `<span class="picked-chip">내 선택</span>` : ""}
               </div>
-              <div class="cand-name" style="margin-top:14px;">${esc(c.name)}</div>
+              <div class="cand-name-row">
+                ${isLeader ? `<span class="crown-inline" aria-label="1위">👑</span>` : ""}
+                <div class="cand-name">${esc(c.name)}</div>
+              </div>
             </div>
             ${resultBlock}
             <button class="${selected ? "ok" : "gold"}" ${closed || voteBusy ? "disabled" : ""} onclick="castVote(${c.group_id}, '${c.id}')">
@@ -589,7 +668,7 @@
         const msg = data?.reason === "VOTE_CLOSED" ? "투표가 마감되었습니다." : "투표 처리에 실패했습니다.";
         notice.textContent = msg;
         toast(msg);
-        scheduleRefresh(0);
+        renderVoter();
         return;
       }
 
@@ -597,7 +676,7 @@
       const msg = data.action === "UPDATED" ? "투표가 변경되었습니다." : "투표가 반영되었습니다.";
       notice.textContent = msg;
       toast(msg);
-      scheduleRefresh(0);
+      renderVoter();
     }
 
     function renderAdminToolbar() {
@@ -649,6 +728,7 @@
       const g = groups.find(x => x.id === adminGroupId);
       const list = candidates.filter(c => c.group_id === adminGroupId);
       const total = list.reduce((sum, c) => sum + Number(c.votes || 0), 0);
+      const maxVotes = list.reduce((m, c) => Math.max(m, Number(c.votes || 0)), 0);
 
       document.getElementById("pieTitle").textContent = `${g ? g.name : adminGroupId + "조"} 득표 비율`;
       document.getElementById("pieTotal").textContent = `총 ${total.toLocaleString()}표`;
@@ -666,9 +746,10 @@
       document.getElementById("pieLegend").innerHTML = list.map((c, i) => {
         const v = Number(c.votes || 0);
         const pct = total ? ((v / total) * 100).toFixed(1) : "0.0";
+        const crown = maxVotes > 0 && v === maxVotes ? " 👑" : "";
         return `
           <div class="legend-row">
-            <span><i class="dot-swatch" style="background:${SLICE_COLORS[i % SLICE_COLORS.length]}"></i>${esc(c.name)}</span>
+            <span><i class="dot-swatch" style="background:${SLICE_COLORS[i % SLICE_COLORS.length]}"></i>${esc(c.name)}${crown}</span>
             <strong>${v.toLocaleString()}표 (${pct}%)</strong>
           </div>
         `;
@@ -837,14 +918,19 @@
       if (adminUnlocked) renderPie();
     }
 
-    sb.channel("mask-vote-realtime-v3")
-      .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, () => scheduleRefresh())
-      .on("postgres_changes", { event: "*", schema: "public", table: "groups" }, () => scheduleRefresh())
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "candidates" }, applyCandidatePatch)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "candidates" }, () => scheduleRefresh())
-      .subscribe();
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        if (adminUnlocked) scheduleRefresh(80);
+        else fetchPublicState();
+      }
+    });
 
-    refreshAll();
+    (async () => {
+      const ok = await fetchPublicState();
+      if (!ok) await refreshAll();
+      else await loadMyVotesOnce();
+      startSyncStrategy();
+    })();
   </script>
 </body>
 </html>
