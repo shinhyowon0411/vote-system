@@ -270,7 +270,6 @@
     .editor-line { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-bottom: 8px; }
     .editor-line:last-child { margin-bottom: 0; }
 
-    /* 대기 / 로딩 오버레이 */
     .loading-overlay {
       position: fixed;
       inset: 0;
@@ -458,6 +457,7 @@
     const SLICE_COLORS = ["#f3c64f", "#8b5cf6", "#38bdf8"];
     const JITTER_BASE_MS = 2800;
     const JITTER_SPAN_MS = 1400;
+    const MAX_BACKOFF_MS = 20000;
 
     let settings = { vote_status: "open", reveal_results: false };
     let groups = [];
@@ -474,6 +474,8 @@
 
     let refreshInFlight = false;
     let refreshSeq = 0;
+    let pollPenaltyMs = 0;
+    let consecutiveBadPolls = 0;
 
     let pieChart = null;
     let refreshTimer = null;
@@ -518,8 +520,20 @@
       refreshTimer = setTimeout(() => { refreshAll(); }, delayMs);
     }
 
+    function getEffectiveBaseMs() {
+      const remoteMs = Number(settings?.poll_interval_ms);
+      let base = Number.isFinite(remoteMs) && remoteMs >= 2000 ? remoteMs : JITTER_BASE_MS;
+
+      if (settings?.vote_status !== "open") {
+        base = Math.max(base, 12000);
+      }
+      return Math.min(MAX_BACKOFF_MS, base + pollPenaltyMs);
+    }
+
     function nextJitterDelay() {
-      return JITTER_BASE_MS + Math.floor(Math.random() * JITTER_SPAN_MS);
+      const base = getEffectiveBaseMs();
+      const span = settings?.vote_status !== "open" ? 4000 : JITTER_SPAN_MS;
+      return base + Math.floor(Math.random() * span);
     }
 
     function normalizeGroupSelection() {
@@ -532,6 +546,7 @@
       if (refreshInFlight) return;
       refreshInFlight = true;
       const seq = ++refreshSeq;
+      const startedAt = performance.now();
 
       try {
         const [sRes, gRes, cRes, mvRes] = await Promise.all([
@@ -543,8 +558,12 @@
 
         if (seq !== refreshSeq) return;
 
+        const elapsed = performance.now() - startedAt;
         const connEl = document.getElementById("connText");
+
         if (sRes.error || gRes.error || cRes.error) {
+          consecutiveBadPolls += 1;
+          pollPenaltyMs = Math.min(MAX_BACKOFF_MS, 2000 * (2 ** Math.min(consecutiveBadPolls, 3)));
           if (adminUnlocked) {
             connEl.textContent = "연결 재시도 중";
             connEl.classList.remove("hidden");
@@ -553,6 +572,14 @@
             connEl.classList.add("hidden");
           }
           return;
+        }
+
+        if (elapsed > 1500) {
+          consecutiveBadPolls += 1;
+          pollPenaltyMs = Math.min(MAX_BACKOFF_MS, pollPenaltyMs + 2500);
+        } else {
+          consecutiveBadPolls = 0;
+          pollPenaltyMs = Math.max(0, pollPenaltyMs - 1500);
         }
 
         settings = sRes.data || settings;
